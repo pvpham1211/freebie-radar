@@ -1,0 +1,9 @@
+# Fixed reminders that show in the digest on a schedule.
+# when: daily | mon tue wed thu fri sat sun | a day of the month (1-31) | MM-DD
+items:
+  - {name: BoardGameGeek sponsored contests, url: "https://boardgamegeek.com/contests", when: mon,
+     note: "BGG does not allow tools to read this page, so check it yourself once a week."}
+  - {name: Culture Pass, url: "https://www.culturepass.nyc/", when: 1,
+     note: "Start of the month: look at what is new and reserve a pass with your library card."}
+  # Add your own, for example a birthday reward (MM-DD) or a museum's free evening (a weekday):
+  # - {name: Birthday rewards, url: "", when: 03-14, note: "Check loyalty apps for birthday offers."}

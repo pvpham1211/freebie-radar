@@ -1,0 +1,20 @@
+# One line per source. Set enabled: false to switch one off; delete the line to remove it.
+# odds: guaranteed | niche | medium | long shot  (how crowded entries from this source tend to be)
+sources:
+  - {name: cardboard-edison, type: cardboard_edison, url: "https://cardboardedison.com/contests", enabled: true, odds: niche}
+  - {name: culture-pass, type: culturepass, url: "https://www.culturepass.nyc/branch-programs", enabled: true}
+
+  # Read off the phone's Reddit app by local/phone_reddit.py (titles only, shown as unchecked leads).
+  - {name: r/freebies, type: phone_reddit, sub: freebies, enabled: true, odds: medium}
+  - {name: r/giveaways, type: phone_reddit, sub: giveaways, enabled: true, odds: medium}
+  - {name: r/sweepstakes, type: phone_reddit, sub: sweepstakes, enabled: true, odds: long shot}
+  - {name: r/boardgames, type: phone_reddit, sub: boardgames, enabled: true, odds: niche}
+  - {name: r/3Dprinting, type: phone_reddit, sub: 3Dprinting, enabled: true, odds: niche}
+  - {name: r/elegoo, type: phone_reddit, sub: elegoo, enabled: true, odds: niche}
+  - {name: r/anime, type: phone_reddit, sub: anime, enabled: true, odds: medium}
+
+  # Needs an approved BoardGameGeek application (BGG_TOKEN secret) and this month's geeklist id.
+  - {name: bgg-games-4-geekgold, type: bgg_geeklist, geeklist_id: 0, enabled: false, odds: niche}
+
+  # Off: its user agreement forbids putting site content into a database. Turn on only if you accept that.
+  - {name: online-sweepstakes, type: rss, url: "https://www.online-sweepstakes.com/feed/", enabled: false, odds: long shot}

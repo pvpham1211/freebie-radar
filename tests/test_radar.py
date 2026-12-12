@@ -1,0 +1,331 @@
+"""Tests for the parsers, the rules patterns, the scam flags, the scorer, the tracker and the digest."""
+import datetime as dt
+from pathlib import Path
+
+import pytest
+import yaml
+
+from radar import digest, rules, scam, score, sources, tracker
+from radar.fetch import crawl_delay, robots_allows, robots_rules
+from radar.models import Item, find_date
+
+FIX = Path(__file__).parent / "fixtures"
+ROOT = Path(__file__).parent.parent
+TODAY = dt.date(2026, 12, 12)
+PROFILE = yaml.safe_load((ROOT / "profile.yaml").read_text(encoding="utf-8"))
+
+
+def read(name):
+    return (FIX / name).read_text(encoding="utf-8")
+
+
+# ---- dates -------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,expected", [
+    ("Deadline: December 31", dt.date(2026, 12, 31)),
+    ("January 11, 2027", dt.date(2027, 1, 11)),
+    ("12/3/2026 - 4:00pm - QPL Flushing", dt.date(2026, 12, 3)),
+    ("ends Jan 5", dt.date(2027, 1, 5)),              # no year: the next one
+    ("closes 2026-12-28 at noon", dt.date(2026, 12, 28)),
+    ("no date here", None),
+])
+def test_find_date(text, expected):
+    assert find_date(text, TODAY) == expected
+
+
+# ---- parsers -----------------------------------------------------------------------------------------------
+
+def test_cardboard_edison():
+    items = sources.parse_cardboard_edison(read("cardboard_edison.html"), {"name": "cardboard-edison"}, TODAY)
+    assert len(items) == 5
+    first = items[0]
+    assert first.title.startswith("November / December 2026 Bi-Monthly 24 Hour Design Challenge")
+    assert first.url.startswith("https://boardgamegeek.com/thread/")
+    assert (first.sponsor, first.end_date, first.prize, first.type) == ("BoardGameGeek", "2026-12-31", "GeekGold", "skill contest")
+    assert items[3].sponsor == "Postmark Games" and items[3].end_date == "2027-01-11"
+
+
+def test_culturepass():
+    items = sources.parse_culturepass(read("culturepass.html"), {"name": "culture-pass"}, TODAY)
+    assert len(items) == 4
+    first = items[0]
+    assert first.title == "Celebrate Light: Lantern Making & Dance!"
+    assert first.end_date == "2026-12-03" and first.type == "culture pass" and first.ny_eligible == "yes"
+    assert first.minors_only is True                      # "Ages: Teens"
+    assert "Flushing" in first.summary
+
+
+def test_rss_keeps_recent_giveaways_only():
+    items = sources.parse_rss(read("feed.xml"), {"name": "sample"}, TODAY)
+    assert [i.title for i in items] == ["Win a Cascadia board game bundle"]
+    assert items[0].url == "https://games.example.com/giveaway" and "<" not in items[0].summary
+
+
+def test_phone_reddit_leads():
+    items = sources.parse_phone_reddit(read("reddit.json"), {"name": "r/elegoo", "sub": "elegoo"}, TODAY)
+    assert [i.title for i in items] == [
+        "[Giveaway] Winning a Centauri Carbon, 5 rolls of PLA Comment rules inside",
+        "Win a $250 Amazon Gift Card {US}",                 # the ad text and the link's domain line are left out
+        "FREE printer giveaway, DM me on Telegram to claim",
+    ]                                                       # header, help post and the 6-day-old post are out
+    assert all(i.unchecked and i.url.endswith("/r/elegoo/new/") for i in items)
+    assert items[0].id != items[1].id
+    assert "off-platform contact" in scam.flags(items[2])
+
+
+def test_bgg_geeklist():
+    items = sources.parse_bgg_geeklist(read("geeklist.xml"), {"name": "g4gg", "geeklist_id": 999}, TODAY)
+    assert items[0].title.startswith("Terraforming Mars") and "itemid=111" in items[0].url
+
+
+def test_collect_reports_missing_phone_reading(tmp_path):
+    items, notes = sources.collect([{"name": "r/elegoo", "type": "phone_reddit", "sub": "elegoo"}], None, tmp_path, TODAY)
+    assert items == [] and "No phone Reddit reading" in notes[0]
+
+
+# ---- robots.txt --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("path,ok", [
+    ("/thread/3796570/some-contest", True),
+    ("/contest/some-sponsor", False),
+    ("/contests", False),
+    ("/geeklist/123/item/456", False),
+    ("/thread/1/article/2", False),
+    ("/boardgame/167791/terraforming-mars", True),
+])
+def test_robots_bgg(path, ok):
+    r = robots_rules(read("robots_bgg.txt"))
+    assert robots_allows(r, path) is ok
+    assert crawl_delay(r) == 5
+
+
+def test_robots_disallow_all_and_own_group():
+    assert robots_allows(robots_rules("User-agent: *\nDisallow: /"), "/r/freebies/new/.rss") is False
+    own = robots_rules("User-agent: *\nDisallow: /\n\nUser-agent: FreebieRadar\nAllow: /feed")
+    assert robots_allows(own, "/feed") is True
+
+
+# ---- rules -------------------------------------------------------------------------------------------------
+
+def test_find_rules_url():
+    assert rules.find_rules_url(read("rules.html"), "https://maker.example.com/giveaway") == "https://maker.example.com/official-rules"
+    assert rules.find_rules_url("<a href='/about'>About</a>", "https://x.example.com/") == ""
+
+
+def test_extract_regex_full_rules():
+    facts = rules.extract_regex(rules.clean(read("rules.html")), TODAY)
+    assert facts["ny_eligible"] == "yes" and facts["us_eligible"] == "yes"
+    assert facts["purchase_required"] == "no" and facts["automation_ban"] == "yes"
+    assert facts["entry_frequency"] == "daily" and facts["est_fmv_usd"] == 299.0
+    assert facts["end_date"] == "2026-12-28" and facts["sponsor"] == "Example Maker Co"
+    assert "minors_only" not in facts
+
+
+def test_extract_regex_void_in_ny():
+    facts = rules.extract_regex(rules.clean(read("rules_void_ny.html")), TODAY)
+    assert facts["ny_eligible"] == "no" and facts["entry_frequency"] == "once" and facts["end_date"] == "2027-01-05"
+
+
+class FakeFetcher:
+    def __init__(self, pages):
+        self.pages, self.notes, self.asked = pages, [], []
+
+    def get(self, url, ttl_hours=0, headers=None):
+        self.asked.append(url)
+        return self.pages.get(url)
+
+
+def test_enrich_reads_rules_once_and_caches(tmp_path):
+    pages = {"https://maker.example.com/giveaway": read("rules.html"), "https://maker.example.com/official-rules": read("rules.html")}
+    fetcher = FakeFetcher(pages)
+    item = Item(found_via="sample", title="Holiday Printer Giveaway", url="https://maker.example.com/giveaway")
+    rules.enrich(item, fetcher, tmp_path, TODAY, use_llm=False)
+    assert item.rules_checked and item.rules_url.endswith("/official-rules") and item.entry_frequency == "daily"
+    again = Item(found_via="sample", title="Holiday Printer Giveaway", url="https://maker.example.com/giveaway")
+    rules.enrich(again, fetcher, tmp_path, TODAY, use_llm=False)
+    assert len(fetcher.asked) == 2 and again.est_fmv_usd == 299.0     # second time came from the cache
+
+
+def test_enrich_leaves_unreadable_pages_unchecked(tmp_path):
+    item = Item(found_via="sample", title="Blocked", url="https://blocked.example.com/x")
+    rules.enrich(item, FakeFetcher({}), tmp_path, TODAY, use_llm=False)
+    assert item.rules_checked is False and scam.flags(item) == []
+
+
+# ---- scam flags --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("text,flag", [
+    ("You won! Pay a $4.99 shipping fee to claim your prize", "pay to claim"),
+    ("Small processing fee applies before release", "pay to claim"),
+    ("Winner must buy a $50 gift card to verify", "odd payment method"),
+    ("I'll send $100 by CashApp to one commenter", "odd payment method"),
+    ("Send your bank account and SSN to receive the prize", "asks for bank or SSN"),
+    ("DM me on Telegram to claim", "off-platform contact"),
+    ("Free + shipping: just pay shipping", "free plus shipping"),
+])
+def test_scam_text_flags(text, flag):
+    assert flag in scam.flags(Item(found_via="x", title=text))
+
+
+@pytest.mark.parametrize("text", [
+    "Win a $50 Amazon gift card",
+    "Giveaway: 5 rolls of PLA filament, free shipping in the US",
+    "Free sample of cold brew at participating stores",
+])
+def test_scam_flags_leave_normal_offers_alone(text):
+    assert scam.flags(Item(found_via="x", title=text)) == []
+
+
+def test_scam_no_rules_and_opaque_links():
+    read_but_no_rules = Item(found_via="x", title="Win a TV", url="https://a.example.com/win", rules_checked=True)
+    assert "no official rules" in scam.flags(read_but_no_rules)
+    contest = Item(found_via="x", title="Design jam", url="https://a.example.com/jam", type="skill contest", rules_checked=True)
+    assert scam.flags(contest) == []
+    assert "unverifiable sponsor link" in scam.flags(Item(found_via="x", title="Win", url="https://bit.ly/abc"))
+
+
+def test_verify_sponsor():
+    same_site = Item(found_via="x", title="t", url="https://shop.example.com/win", rules_url="https://example.com/rules")
+    assert scam.verify_sponsor(same_site) == "yes"
+    elsewhere = Item(found_via="x", title="t", url="https://blog.example.org/win", rules_url="https://other.example.net/rules", sponsor="Acme")
+    assert scam.verify_sponsor(elsewhere) == "unknown"
+
+
+# ---- eligibility and score ---------------------------------------------------------------------------------
+
+def test_ineligible():
+    assert score.ineligible(Item(found_via="x", title="Win", ny_eligible="no"), PROFILE, TODAY) == "void in New York"
+    assert score.ineligible(Item(found_via="x", title="Win", us_eligible="no"), PROFILE, TODAY) == "not open to US residents"
+    assert score.ineligible(Item(found_via="x", title="Teen night", minors_only=True), PROFILE, TODAY) == "under-18 only"
+    assert score.ineligible(Item(found_via="x", title="Win", end_date="2026-12-01"), PROFILE, TODAY) == "already ended"
+    assert "excluded topic" in score.ineligible(Item(found_via="x", title="MTG booster box giveaway"), PROFILE, TODAY)
+    assert score.ineligible(Item(found_via="x", title="Makerworld points boost"), PROFILE, TODAY)
+    assert score.ineligible(Item(found_via="x", title="Win a board game", end_date="2026-12-12"), PROFILE, TODAY) is None
+
+
+def test_categories_follow_priority_and_word_edges():
+    assert score.categorize(Item(found_via="x", title="Terraforming Mars giveaway"), PROFILE)[0] == "board games"
+    assert score.categorize(Item(found_via="x", title="Win 5 rolls of PLA"), PROFILE)[0] == "3d printing"
+    assert score.categorize(Item(found_via="x", title="A place to play and win cash"), PROFILE)[0] == "other"   # not "pla"
+    assert score.categorize(Item(found_via="r/anime", title="Figure giveaway"), PROFILE)[0] == "anime"
+
+
+def test_niche_beats_national():
+    niche = Item(found_via="x", title="Board game giveaway from a small publisher", odds_tier="niche", est_fmv_usd=60)
+    national = Item(found_via="x", title="Win a $25,000 dream kitchen sweepstakes", odds_tier="medium", est_fmv_usd=25000)
+    assert score.score(niche, PROFILE) == 5
+    assert score.score(national, PROFILE) <= 2 and national.odds_tier == "long shot"
+
+
+def test_effort_lowers_score():
+    easy = Item(found_via="x", title="Elegoo filament giveaway", odds_tier="niche")
+    hard = Item(found_via="x", title="Elegoo filament giveaway", odds_tier="niche", purchase_required="yes", social_required="yes")
+    design = Item(found_via="x", title="Board game design contest", odds_tier="niche", type="skill contest")
+    lead = Item(found_via="r/elegoo", title="Elegoo filament giveaway", odds_tier="niche", unchecked=True)
+    assert score.score(easy, PROFILE) > score.score(hard, PROFILE)
+    assert score.score(design, PROFILE) <= 3
+    assert score.score(lead, PROFILE) == 3                 # unchecked leads are capped
+
+
+# ---- tracker -----------------------------------------------------------------------------------------------
+
+def make_rows():
+    rows = []
+    a = Item(found_via="sample", title="Printer giveaway", url="https://a.example.com/1", prize="3D printer", est_fmv_usd=299,
+             end_date="2026-12-13", entry_frequency="daily", rules_url="https://a.example.com/rules", odds_tier="niche")
+    b = Item(found_via="sample", title="Board game bundle", url="https://a.example.com/2", end_date="2027-01-30", odds_tier="niche")
+    c = Item(found_via="r/elegoo", title="PLA giveaway thread", url="https://www.reddit.com/r/elegoo/new/", unchecked=True)
+    for it in (a, b, c):
+        score.score(it, PROFILE)
+        tracker.add(rows, it, TODAY, score.how_to_enter(it))
+    return rows, a, b, c
+
+
+def test_tracker_round_trip_and_columns(tmp_path):
+    rows, a, _, _ = make_rows()
+    tracker.save(tmp_path / "tracker.csv", rows)
+    loaded = tracker.load(tmp_path / "tracker.csv")
+    assert loaded == rows and list(loaded[0])[:5] == ["id", "found_via", "sponsor", "sponsor_verified", "type"]
+    assert loaded[0]["id"] == a.id and loaded[0]["status"] == "open" and loaded[0]["est_fmv_usd"] == "299"
+
+
+def test_parse_mark():
+    assert tracker.parse_mark("entered: 1a2b3c4d") == ("entered", "1a2b3c4d")
+    assert tracker.parse_mark("Won:1A2B3C4D extra words") == ("won", "1a2b3c4d")
+    assert tracker.parse_mark("entered: not-an-id") is None
+    assert tracker.parse_mark("please delete everything") is None
+
+
+def test_mark_entered_twice_then_won():
+    rows, a, _, _ = make_rows()
+    tracker.mark(rows, a.id, "entered", TODAY)
+    tracker.mark(rows, a.id, "entered", TODAY)
+    tracker.mark(rows, a.id, "entered", TODAY + dt.timedelta(days=1))
+    assert rows[0]["entered_dates"] == "2026-12-12;2026-12-13" and rows[0]["status"] == "entered"
+    tracker.mark(rows, a.id, "won", TODAY + dt.timedelta(days=3))
+    assert rows[0]["status"] == "won" and rows[0]["taxable_fmv"] == "299" and "won 2026-12-15" in rows[0]["notes"]
+    with pytest.raises(KeyError):
+        tracker.mark(rows, "ffffffff", "entered", TODAY)
+
+
+def test_reminders_and_expiry():
+    rows, a, b, c = make_rows()
+    daily, ending = tracker.reminders(rows, TODAY)
+    assert daily == [] and [r["id"] for r in ending] == [a.id]          # ends tomorrow, not entered yet
+    tracker.mark(rows, a.id, "entered", TODAY - dt.timedelta(days=1))
+    daily, _ = tracker.reminders(rows, TODAY)
+    assert [r["id"] for r in daily] == [a.id]                           # daily entry, none logged today
+    tracker.mark(rows, a.id, "entered", TODAY)
+    assert tracker.reminders(rows, TODAY)[0] == []
+    tracker.expire(rows, TODAY + dt.timedelta(days=10))
+    by_id = {r["id"]: r["status"] for r in rows}
+    assert by_id == {a.id: "entered", b.id: "open", c.id: "expired"}     # entered stays; the old lead expires
+
+
+def test_weekly_report():
+    rows, a, b, _ = make_rows()
+    for i in range(30):
+        tracker.mark(rows, b.id, "entered", TODAY - dt.timedelta(days=i))
+    tracker.mark(rows, a.id, "entered", TODAY)
+    tracker.mark(rows, a.id, "won", TODAY)
+    report = tracker.weekly(rows, TODAY, minutes_per_entry=2)
+    assert [r["id"] for r in report["wins_this_week"]] == [a.id] and report["taxable_this_year"] == 299
+    assert report["by_category"]["3d printing"]["usd_per_hour"] == 8970.0     # one 2-minute entry, $299
+    assert report["by_category"]["board games"] == {"entries": 30, "won_usd": 0.0, "hours": 1.0, "usd_per_hour": 0.0}
+
+
+# ---- digest ------------------------------------------------------------------------------------------------
+
+def test_digest_contents_and_escaping():
+    rows, a, b, c = make_rows()
+    rows[1]["title"] = rows[1]["prize"] = "Bundle <script>alert(1)</script>"
+    subject, text, page = digest.build(
+        rows, TODAY, repo="someone/freebie-radar-data", reminders=tracker.reminders(rows, TODAY),
+        evergreen=[{"name": "Daily thing", "url": "https://e.example.com", "when": "daily", "note": "look"},
+                   {"name": "Sunday thing", "when": "sun"}],
+        weekly=tracker.weekly(rows, TODAY), notes=["skipped (robots.txt): https://x.example.com"], dropped={"void in New York": 2})
+    assert subject == "Freebie Radar 2026-12-12: 2 picks, 1 reminders"
+    assert "1. Printer giveaway (new)" in text and "prize: 3D printer · $299 · odds: niche · ends 2026-12-13" in text
+    assert "rules: https://a.example.com/rules" in text and "rules: not found" in text
+    assert f"https://github.com/someone/freebie-radar-data/issues/new?title=entered%3A%20{a.id}" in text
+    assert "REDDIT LEADS" in text and "PLA giveaway thread" in text
+    assert "Daily thing" in text and "Sunday thing" not in text            # 2026-12-12 is a Saturday
+    assert "Dropped today: 2 void in New York" in text and "1099-MISC" in text
+    assert "<script>alert(1)</script>" not in page and "&lt;script&gt;" in page
+    assert 'name="viewport"' in page and "Mark entered" in page
+
+
+def test_digest_without_repo_has_no_mark_links():
+    rows, *_ = make_rows()
+    _, text, page = digest.build(rows, TODAY)
+    assert "mark entered" not in text and "Mark entered" not in page
+
+
+def test_top_list_caps_one_type():
+    rows = []
+    for i in range(8):
+        it = Item(found_via="culture-pass", title=f"Program {i}", url=f"https://c.example.com/{i}", type="culture pass",
+                  odds_tier="guaranteed", summary="Manhattan")
+        score.score(it, PROFILE)
+        tracker.add(rows, it, TODAY, "go")
+    assert len(digest.pick_top(rows)) == 4

@@ -1,0 +1,181 @@
+"""One small parser per source type. sources.yaml picks which run; each returns a list of Items."""
+from __future__ import annotations
+
+import datetime as dt
+import email.utils
+import json
+import os
+import re
+from pathlib import Path
+
+from bs4 import BeautifulSoup
+from defusedxml import ElementTree
+
+from .models import Item, clean, find_date
+
+GIVEAWAY_WORDS = re.compile(r"giveaway|give-away|giving away|sweepstakes|contest|raffle|\bwin\b|\bfree\b|freebie", re.I)
+
+
+def _local(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1].lower()
+
+
+def parse_rss(text: str, src: dict, today: dt.date) -> list[Item]:
+    """RSS 2.0 or Atom. Keeps entries from the last 2 days whose title or summary has a giveaway word."""
+    items = []
+    for node in ElementTree.fromstring(text.encode("utf-8")).iter():
+        if _local(node.tag) not in ("item", "entry"):
+            continue
+        f = {}
+        for child in node:
+            name = _local(child.tag)
+            f.setdefault(name, child.attrib.get("href") if name == "link" and child.attrib.get("href") else (child.text or ""))
+        when = f.get("pubdate") or f.get("published") or f.get("updated") or ""
+        try:
+            day = email.utils.parsedate_to_datetime(when).date() if "," in when else dt.date.fromisoformat(when[:10])
+        except (ValueError, TypeError):
+            day = today
+        title, summary = clean(f.get("title", "")), clean(f.get("description") or f.get("summary") or f.get("content") or "")
+        if (today - day).days > 2 or not GIVEAWAY_WORDS.search(f"{title} {summary}"):
+            continue
+        items.append(Item(found_via=src["name"], title=title, url=(f.get("link") or "").strip(), summary=summary[:600]))
+    return items
+
+
+def parse_cardboard_edison(text: str, src: dict, today: dt.date) -> list[Item]:
+    """cardboardedison.com/contests: a linked bold title, then 'Host: / Deadline: / Prizes:' paragraphs."""
+    items = []
+    for a in BeautifulSoup(text, "html.parser").select("p > a[href]"):
+        if not a.find("strong"):
+            continue
+        fields = {}
+        for p in a.parent.find_next_siblings("p"):
+            line = p.get_text(" ", strip=True)
+            if not line or (p.find("a") and p.find("strong")):
+                break
+            if ":" in line:
+                key, value = line.split(":", 1)
+                fields[key.strip().lower()] = value.strip()
+        if "host" not in fields and "deadline" not in fields:
+            continue
+        end = find_date(fields.get("deadline", ""), today)
+        items.append(Item(
+            found_via=src["name"], title=a.get_text(" ", strip=True), url=a["href"], type="skill contest",
+            sponsor=fields.get("host", ""), prize=fields.get("prizes", ""), end_date=end.isoformat() if end else "",
+            summary="; ".join(f"{k}: {v}" for k, v in fields.items() if k not in ("host", "deadline", "prizes")),
+        ))
+    return items
+
+
+def parse_culturepass(text: str, src: dict, today: dt.date) -> list[Item]:
+    """culturepass.nyc/branch-programs: an <h3> link per free program, then a 'date - time - place' line."""
+    items = []
+    for h3 in BeautifulSoup(text, "html.parser").select("h3"):
+        a, where = h3.find("a", href=True), h3.find_next_sibling("p")
+        if not a or not where:
+            continue
+        line = where.get_text(" ", strip=True)
+        day = find_date(line, today)
+        if not day:
+            continue
+        ages = ""
+        for sib in h3.find_next_siblings():
+            if sib.name in ("h2", "h3"):
+                break
+            m = re.search(r"Ages\s*:\s*([^.]+)", sib.get_text(" ", strip=True))
+            if m:
+                ages = m.group(1).strip()
+        items.append(Item(
+            found_via=src["name"], title=a.get_text(" ", strip=True), url=a["href"], type="culture pass",
+            sponsor="Culture Pass", prize="Free program", start_date=day.isoformat(), end_date=day.isoformat(),
+            summary=f"{line}. Ages: {ages or 'not stated'}", us_eligible="yes", ny_eligible="yes",
+            minors_only=bool(ages) and not re.search(r"adult|all ages|everyone|18", ages, re.I),
+        ))
+    return items
+
+
+def parse_bgg_geeklist(text: str, src: dict, today: dt.date) -> list[Item]:
+    """BoardGameGeek XML API geeklist (for the monthly Games 4 GeekGold list). Not yet tried against the live
+    API: it needs an approved application token (BGG_TOKEN)."""
+    url = f"https://boardgamegeek.com/geeklist/{src.get('geeklist_id')}"
+    items = []
+    for node in ElementTree.fromstring(text.encode("utf-8")).iter("item"):
+        body = clean(node.findtext("body") or "")
+        items.append(Item(found_via=src["name"], title=f"{node.attrib.get('objectname', 'Game')} (GeekGold contest)",
+                          url=f"{url}?itemid={node.attrib.get('id', '')}", summary=body[:600], sponsor="BoardGameGeek user",
+                          prize=node.attrib.get("objectname", "")))
+    return items
+
+
+DOMAIN_LINE = re.compile(r"^.{0,25}\b[\w-]+\.(com|net|org|io|co|me|gg|app|shop)\b.{0,5}$", re.I)
+
+
+def lead_title(page_text: str) -> str:
+    """The post title from OCR lines: the first line with a giveaway word, the line before it (unless that is a
+    link's domain) and the lines after, up to about 140 characters. '' if no line has a giveaway word."""
+    lines = [line.strip() for line in page_text.split("\n") if line.strip()]
+    hit = next((i for i, line in enumerate(lines) if GIVEAWAY_WORDS.search(line) and not DOMAIN_LINE.match(line)), None)
+    if hit is None:
+        return ""
+    begin = hit - 1 if hit and not DOMAIN_LINE.match(lines[hit - 1]) else hit
+    title = ""
+    for line in lines[begin:]:
+        if DOMAIN_LINE.match(line) or len(title) + len(line) > 140:
+            break
+        title = f"{title} {line}".strip()
+    return title or lines[hit][:140]
+
+
+def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
+    """The JSON the phone reader writes (local/phone_reddit.py): OCR of the feed, so every item is an unchecked lead."""
+    posts = json.loads(text).get("subreddits", {}).get(src["sub"], [])
+    items = []
+    for post in posts:
+        body, age = post.get("page_text") or post.get("feed_first_line") or "", (post.get("age") or "").strip()
+        title = lead_title(body)
+        if len(title) < 8 or (post.get("author") or "").startswith("r/") or "Community highlights" in body:
+            continue                                                         # no giveaway word, or the subreddit's own header
+        if age and not re.fullmatch(r"\d+\s*(m|h|min|hr)s?|1\s*d", age):   # older than about a day
+            continue
+        items.append(Item(found_via=src["name"], title=title, url=f"https://www.reddit.com/r/{src['sub']}/new/",
+                          summary=clean(body)[:300], unchecked=True))
+    return items
+
+
+PARSERS = {"rss": parse_rss, "cardboard_edison": parse_cardboard_edison, "culturepass": parse_culturepass,
+           "bgg_geeklist": parse_bgg_geeklist, "phone_reddit": parse_phone_reddit}
+
+
+def collect(sources: list[dict], fetcher, data_dir: Path, today: dt.date) -> tuple[list[Item], list[str]]:
+    """Run every enabled source. A source that fails is reported and skipped; the others still run."""
+    items, notes = [], []
+    for src in sources:
+        if not src.get("enabled", True):
+            continue
+        kind = src.get("type")
+        try:
+            if kind == "phone_reddit":
+                path = Path(data_dir) / "reddit" / f"{today.isoformat()}.json"
+                text = path.read_text(encoding="utf-8") if path.exists() else None
+                note = f"No phone Reddit reading for {today.isoformat()}, so no Reddit leads today"
+                if text is None and note not in notes:
+                    notes.append(note)
+            elif kind == "bgg_geeklist":
+                token = os.environ.get("BGG_TOKEN")
+                text = fetcher.get(f"https://boardgamegeek.com/xmlapi/geeklist/{src['geeklist_id']}",
+                                   headers={"Authorization": f"Bearer {token}"}) if token else None
+                if not token:
+                    notes.append(f"{src['name']}: BGG_TOKEN not set")
+            else:
+                text = fetcher.get(src["url"])
+            if text is None:
+                continue
+            found = PARSERS[kind](text, src, today)
+            for it in found:
+                it.odds_tier = src.get("odds", "guaranteed" if it.type == "culture pass" else it.odds_tier)
+            items += found
+            if not found and kind not in ("phone_reddit", "rss"):
+                notes.append(f"{src['name']}: page read but nothing parsed (layout may have changed)")
+        except Exception as e:  # noqa: BLE001 - one broken source must not stop the digest
+            notes.append(f"{src.get('name', kind)}: {type(e).__name__}: {e}")
+    return items, notes

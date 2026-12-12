@@ -1,0 +1,9 @@
+User-Agent: *
+Crawl-delay: 5
+
+Disallow:
+Allow: /
+Disallow: /contest
+Disallow: /*geeklist/*/item/*
+Disallow: /thread/*/article/*
+Disallow: /geekgold

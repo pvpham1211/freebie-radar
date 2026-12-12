@@ -1,0 +1,11 @@
+# Who the digest is for. Interests are in priority order: earlier ones score higher.
+home: {country: US, state: NY, city: Manhattan, adult: true}
+minutes_per_entry: 2        # used for the value-per-hour report
+interests:
+  - {category: board games, keywords: [board game, boardgame, tabletop, terraforming mars, rising sun, boardgamegeek, bgg, geekgold, cardboard-edison]}
+  - {category: 3d printing, keywords: [3d printing, 3d printer, 3d printed, 3dprinting, elegoo, centauri, filament, pla, petg, resin printer, bambu]}
+  - {category: anime, keywords: [anime, manga, crunchyroll, figure, blu-ray]}
+  - {category: ai and dev credits, keywords: [api credit, cloud credit, ai credit, developer, hackathon, github]}
+  - {category: nyc culture, keywords: [culture pass, culture-pass, museum, nypl, library, free admission]}
+  - {category: general freebies, keywords: [sample, freebie, free, birthday, loyalty, reward, giveaway, sweepstakes]}
+exclude: ["magic: the gathering", mtg, tcg, booster box, makerworld, printables]

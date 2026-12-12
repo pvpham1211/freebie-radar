@@ -1,0 +1,39 @@
+# Lives in the private data repo. Opening an issue titled "entered: <id>" (or won: / lost:) updates tracker.csv.
+name: Mark item
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+concurrency: tracker
+jobs:
+  mark:
+    if: github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ vars.CODE_REPO }}
+          path: code
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Update tracker
+        env:
+          TITLE: ${{ github.event.issue.title }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          if RESULT=$(PYTHONPATH=code python -m radar mark --data . --title "$TITLE"); then
+            git config user.name "freebie-radar"
+            git config user.email "freebie-radar@users.noreply.github.com"
+            git add tracker.csv
+            git diff --cached --quiet || git commit -m "Mark: $RESULT"
+            git pull --rebase
+            git push
+            gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --comment "Done: $RESULT"
+          else
+            gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "Could not apply this: $RESULT"
+          fi
