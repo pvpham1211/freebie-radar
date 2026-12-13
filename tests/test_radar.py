@@ -416,3 +416,12 @@ def test_roundup_feed_skips_priced_deals():
             "</channel></rss>")
     items = sources.parse_rss(feed, {"name": "blog", "roundup": True}, TODAY)
     assert [(i.title, i.type) for i in items] == [("Free sample of hand cream", "sample")]
+
+
+def test_roundup_feed_needs_a_freebie_word_in_the_title():
+    def one(title):
+        feed = f"<rss><channel><item><title>{title}</title><link>https://b.example.com/1</link><description>free stuff</description></item></channel></rss>"
+        return len(sources.parse_rss(feed, {"name": "blog", "roundup": True}, TODAY))
+    assert one("FREE Krispy Kreme Doughnut on December 18th") == 1 and one("Brand Holiday Sweepstakes (3 Winners)") == 1
+    assert one("Target Deal of the Day") == 0 and one("Buy 1 Get 1 FREE Sunglasses") == 0
+    assert one("Daily Roundup: Best Freebies and Sweepstakes") == 0 and one("Quay sunglasses 40% Off plus free gift") == 0

@@ -62,7 +62,7 @@ def build(rows: list[dict], today: dt.date, repo: str = "", evergreen: list[dict
     fresh = sorted((r for r in rows if r["notes"].startswith(LEAD_NOTE) and r["found_date"] == t and r["status"] == "open"),
                    key=lambda r: (-int(r["score"] or 0), r["category"] in ("general freebies", "other")))
     leads = [r for r in fresh if r["found_via"].startswith("r/")][:10]
-    posts = [r for r in fresh if not r["found_via"].startswith("r/")][:10]
+    posts = [r for r in fresh if not r["found_via"].startswith("r/")][:15]
     daily, ending = reminders
     txt: list[str] = [f"Freebie Radar, {today.strftime('%a %b %d').replace(' 0', ' ')}", ""]
     htm: list[str] = []

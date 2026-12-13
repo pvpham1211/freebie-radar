@@ -20,6 +20,14 @@ sources:
   - {name: freebie-shark, type: rss, url: "https://freebieshark.com/feed/", roundup: true, enabled: true, odds: medium}
   - {name: 3dwithus, type: rss, url: "https://3dwithus.com/feed", roundup: true, enabled: true, odds: niche}
 
+  # Grey area, added on the owner's say-so 2026-12-13: no terms page (or only an all-rights-reserved / no-copying notice).
+  # Same handling as above: title, link and summary only, the blog page is not opened.
+  - {name: free-stuff-finder, type: rss, url: "https://www.freestufffinder.com/feed/", roundup: true, enabled: true, odds: medium}
+  - {name: sweeties-sweeps, type: rss, url: "https://sweetiessweeps.com/feed/", roundup: true, enabled: true, odds: long shot}
+  - {name: hunt4freebies, type: rss, url: "https://hunt4freebies.com/feed/", roundup: true, enabled: true, odds: medium}
+  - {name: the-freebie-guy, type: rss, url: "https://thefreebieguy.com/freebies/feed/", roundup: true, enabled: true, odds: medium}
+  - {name: isthereanydeal-free-games, type: rss, url: "https://isthereanydeal.com/feeds/US/giveaways.rss", roundup: true, enabled: true, odds: guaranteed}
+
   # Needs an approved BoardGameGeek application (BGG_TOKEN secret) and this month's geeklist id.
   - {name: bgg-games-4-geekgold, type: bgg_geeklist, geeklist_id: 0, enabled: false, odds: niche}
 

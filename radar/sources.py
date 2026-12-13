@@ -16,6 +16,9 @@ from .models import Item, clean, find_date
 GIVEAWAY_WORDS = re.compile(r"giveaway|give-away|giving away|sweepstakes|contest|raffle|\bwin\b|\bfree\b|freebie", re.I)
 
 
+ROUNDUP_KEEP = re.compile(r"\bfree\b|freebies?|samples?|giveaway|give-away|giving away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
+ROUNDUP_DEAL = re.compile(r"[$¢]\s?\d|\d\s?[¢%]|\bbuy\s+\w+,?\s+get\b|\bbogo\b|\bw/|\bwith (any |a |an |your )?(purchase|order)|"
+                          r"free (shipping|delivery|returns)|\boff\b|\broundup\b", re.I)
 PRIZE_DRAW = re.compile(r"giveaway|give-away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
 
 
@@ -43,8 +46,8 @@ def parse_rss(text: str, src: dict, today: dt.date) -> list[Item]:
             continue
         item = Item(found_via=src["name"], title=title, url=(f.get("link") or "").strip(), summary=summary[:600])
         if src.get("roundup"):                         # a blog post about an offer, not the offer's own page
-            if re.search(r"\$\s?\d", title) and not re.search(r"\bfree\b", title, re.I):
-                continue                               # a priced deal, not a freebie
+            if not ROUNDUP_KEEP.search(title) or ROUNDUP_DEAL.search(title):
+                continue                               # the title itself must say free or prize, and not be a priced deal
             item.unchecked = True
             item.type = "sweepstakes" if PRIZE_DRAW.search(title) else "sample"
             item.how_to_enter = "Blog post about an offer: open it, follow its link to the offer and read the terms there yourself."
