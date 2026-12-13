@@ -5,15 +5,5 @@ items:
      note: "BGG does not allow tools to read this page, so check it yourself once a week."}
   - {name: Culture Pass, url: "https://www.culturepass.nyc/", when: 1,
      note: "Start of the month: look at what is new and reserve a pass with your library card."}
-  - {name: Broadway Direct ticket lotteries, url: "https://lottery.broadwaydirect.com/", when: mon,
-     note: "Digital lotteries for several Broadway shows. You enter each one yourself."}
-  - {name: Lucky Seat ticket lotteries, url: "https://www.luckyseat.com/", when: mon,
-     note: "More Broadway and touring show lotteries. You enter each one yourself."}
-  - {name: Telecharge lottery and rush, url: "https://rush.telecharge.com/", when: mon,
-     note: "Lottery, rush and standing-room tickets for Telecharge shows."}
-  - {name: TodayTix rush tickets, url: "https://www.todaytix.com/nyc/category/rush-tickets", when: mon,
-     note: "Rush and lottery tickets in the TodayTix app."}
-  - {name: Product-tester programs, url: "https://www.hometesterclub.com/us/en", when: 1,
-     note: "Start of the month: check Home Tester Club, Influenster (influenster.com), BzzAgent (bzzagent.com), PINCHme (pinchme.com) and Ripple Street (ripplestreet.com) for open tests. Sign up yourself; never pay to join."}
   # Add your own, for example a birthday reward (MM-DD) or a museum's free evening (a weekday):
   # - {name: Birthday rewards, url: "", when: 03-14, note: "Check loyalty apps for birthday offers."}
