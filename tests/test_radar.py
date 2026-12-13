@@ -425,3 +425,16 @@ def test_roundup_feed_needs_a_freebie_word_in_the_title():
     assert one("FREE Krispy Kreme Doughnut on December 18th") == 1 and one("Brand Holiday Sweepstakes (3 Winners)") == 1
     assert one("Target Deal of the Day") == 0 and one("Buy 1 Get 1 FREE Sunglasses") == 0
     assert one("Daily Roundup: Best Freebies and Sweepstakes") == 0 and one("Quay sunglasses 40% Off plus free gift") == 0
+
+
+def test_github_commits_keeps_only_recent_add_commits():
+    import json
+    day = TODAY.isoformat() + "T01:00:00Z"
+    commits = [{"html_url": "https://g.example.com/1", "commit": {"message": "Merge pull request #1 from a/b\n\nAdd x", "author": {"date": day}}},
+               {"html_url": "https://g.example.com/2", "commit": {"message": "Add Mapricot to geocoding services list", "author": {"date": day}}},
+               {"html_url": "https://g.example.com/3", "commit": {"message": "Add Oldtool", "author": {"date": "2026-01-01T00:00:00Z"}}}]
+    src = yaml.safe_load((ROOT / "sources.yaml").read_text(encoding="utf-8"))["sources"]
+    src = next(s for s in src if s["name"] == "developer-free-tiers")
+    items = sources.parse_github_commits(json.dumps(commits), src, TODAY)
+    assert [i.title for i in items] == ["Add Mapricot to geocoding services list"]
+    assert items[0].unchecked and items[0].url == "https://g.example.com/2" and "free tier" in items[0].how_to_enter

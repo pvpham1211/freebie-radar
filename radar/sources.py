@@ -45,13 +45,26 @@ def parse_rss(text: str, src: dict, today: dt.date) -> list[Item]:
         if (today - day).days > 2 or not GIVEAWAY_WORDS.search(f"{title} {summary}"):
             continue
         item = Item(found_via=src["name"], title=title, url=(f.get("link") or "").strip(), summary=summary[:600])
-        if src.get("roundup"):                         # a blog post about an offer, not the offer's own page
+        if src.get("roundup"):                       # a blog post about an offer, not the offer's own page
             if not ROUNDUP_KEEP.search(title) or ROUNDUP_DEAL.search(title):
                 continue                               # the title itself must say free or prize, and not be a priced deal
             item.unchecked = True
             item.type = "sweepstakes" if PRIZE_DRAW.search(title) else "sample"
             item.how_to_enter = "Blog post about an offer: open it, follow its link to the offer and read the terms there yourself."
         items.append(item)
+    return items
+
+
+def parse_github_commits(text: str, src: dict, today: dt.date) -> list[Item]:
+    """GitHub's REST API list of a repo's commits (a list of free tools): each recent "Add ..." commit is a lead."""
+    items = []
+    for c in json.loads(text):
+        title = clean(c["commit"]["message"].splitlines()[0])
+        day = dt.date.fromisoformat(c["commit"]["author"]["date"][:10])
+        if (today - day).days > 2 or not re.search(src.get("only", "^add"), title, re.I):
+            continue
+        items.append(Item(found_via=src["name"], title=title, url=c.get("html_url", ""), type="sample", unchecked=True,
+                          how_to_enter=src.get("how", "Open the link and read the details yourself.")))
     return items
 
 
@@ -177,7 +190,7 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
     return items
 
 
-PARSERS = {"rss": parse_rss, "cardboard_edison": parse_cardboard_edison, "culturepass": parse_culturepass,
+PARSERS = {"rss": parse_rss, "github_commits": parse_github_commits, "cardboard_edison": parse_cardboard_edison, "culturepass": parse_culturepass,
            "bgg_geeklist": parse_bgg_geeklist, "phone_reddit": parse_phone_reddit}
 
 

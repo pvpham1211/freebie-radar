@@ -87,7 +87,7 @@ One line in `sources.yaml`:
 ```
 
 Types: `rss` (any RSS or Atom feed, kept when a title or summary has a giveaway word), `cardboard_edison`, `culturepass`,
-`phone_reddit` (needs `sub:`), `bgg_geeklist` (needs `geeklist_id:` and `BGG_TOKEN`). Before adding a site, read its terms.
+`github_commits` (GitHub API list of a repo's commits; `only:` is the pattern a commit title must match), `phone_reddit` (needs `sub:`), `bgg_geeklist` (needs `geeklist_id:` and `BGG_TOKEN`). Before adding a site, read its terms.
 
 Add `roundup: true` to an `rss` line when the feed is a freebie blog (posts about offers, not the offers themselves):
 only the title, link and summary are kept, the blog page is not opened, posts whose title does not say free or prize, and priced deals, are skipped, and the posts appear in
