@@ -71,7 +71,7 @@ def test_phone_reddit_leads():
         "Win a $250 Amazon Gift Card {US}"                  # the ad text and the link's domain line are left out
     assert all(i.unchecked and i.url.endswith("/r/elegoo/new/") for i in items)
     assert items[0].id != items[1].id
-    assert "off-platform contact" in scam.flags(items[2])
+    assert "off-platform contact" in scam.flags(items[1])
 
 
 def test_bgg_geeklist():
