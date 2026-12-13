@@ -6,8 +6,9 @@ sources:
 
   # Read off the phone's Reddit app by local/phone_reddit.py (titles only, shown as unchecked leads).
   - {name: r/freebies, type: phone_reddit, sub: freebies, enabled: true, odds: medium}
-  - {name: r/giveaways, type: phone_reddit, sub: giveaways, enabled: true, odds: medium}
-  - {name: r/sweepstakes, type: phone_reddit, sub: sweepstakes, enabled: true, odds: long shot}
+  # Off since 2026-12-13: on the phone both show only posts about a year old.
+  - {name: r/giveaways, type: phone_reddit, sub: giveaways, enabled: false, odds: medium}
+  - {name: r/sweepstakes, type: phone_reddit, sub: sweepstakes, enabled: false, odds: long shot}
   - {name: r/boardgames, type: phone_reddit, sub: boardgames, enabled: true, odds: niche}
   - {name: r/3Dprinting, type: phone_reddit, sub: 3Dprinting, enabled: true, odds: niche}
   - {name: r/elegoo, type: phone_reddit, sub: elegoo, enabled: true, odds: niche}
