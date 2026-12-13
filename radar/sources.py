@@ -16,6 +16,9 @@ from .models import Item, clean, find_date
 GIVEAWAY_WORDS = re.compile(r"giveaway|give-away|giving away|sweepstakes|contest|raffle|\bwin\b|\bfree\b|freebie", re.I)
 
 
+PRIZE_DRAW = re.compile(r"giveaway|give-away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
+
+
 def _local(tag: str) -> str:
     return tag.rsplit("}", 1)[-1].lower()
 
@@ -38,7 +41,14 @@ def parse_rss(text: str, src: dict, today: dt.date) -> list[Item]:
         title, summary = clean(f.get("title", "")), clean(f.get("description") or f.get("summary") or f.get("content") or "")
         if (today - day).days > 2 or not GIVEAWAY_WORDS.search(f"{title} {summary}"):
             continue
-        items.append(Item(found_via=src["name"], title=title, url=(f.get("link") or "").strip(), summary=summary[:600]))
+        item = Item(found_via=src["name"], title=title, url=(f.get("link") or "").strip(), summary=summary[:600])
+        if src.get("roundup"):                         # a blog post about an offer, not the offer's own page
+            if re.search(r"\$\s?\d", title) and not re.search(r"\bfree\b", title, re.I):
+                continue                               # a priced deal, not a freebie
+            item.unchecked = True
+            item.type = "sweepstakes" if PRIZE_DRAW.search(title) else "sample"
+            item.how_to_enter = "Blog post about an offer: open it, follow its link to the offer and read the terms there yourself."
+        items.append(item)
     return items
 
 
@@ -195,6 +205,8 @@ def collect(sources: list[dict], fetcher, data_dir: Path, today: dt.date) -> tup
             found = PARSERS[kind](text, src, today)
             for it in found:
                 it.odds_tier = src.get("odds", "guaranteed" if it.type == "culture pass" else it.odds_tier)
+                if src.get("roundup") and it.type == "sweepstakes":
+                    it.odds_tier = "long shot"         # blogs mostly list big national draws
             items += found
             if not found and kind not in ("phone_reddit", "rss"):
                 notes.append(f"{src['name']}: page read but nothing parsed (layout may have changed)")

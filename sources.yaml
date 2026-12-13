@@ -14,6 +14,12 @@ sources:
   - {name: r/elegoo, type: phone_reddit, sub: elegoo, enabled: true, odds: niche}
   - {name: r/anime, type: phone_reddit, sub: anime, enabled: true, odds: medium}
 
+  # Blogs that publish an RSS feed and have no terms against reading it.
+  # roundup: true = each post is a blog post about an offer, so only its title, link and summary are kept and
+  # it is listed as an unchecked lead (the blog page is not opened).
+  - {name: freebie-shark, type: rss, url: "https://freebieshark.com/feed/", roundup: true, enabled: true, odds: medium}
+  - {name: 3dwithus, type: rss, url: "https://3dwithus.com/feed", roundup: true, enabled: true, odds: niche}
+
   # Needs an approved BoardGameGeek application (BGG_TOKEN secret) and this month's geeklist id.
   - {name: bgg-games-4-geekgold, type: bgg_geeklist, geeklist_id: 0, enabled: false, odds: niche}
 

@@ -88,6 +88,10 @@ One line in `sources.yaml`:
 
 Types: `rss` (any RSS or Atom feed, kept when a title or summary has a giveaway word), `cardboard_edison`, `culturepass`,
 `phone_reddit` (needs `sub:`), `bgg_geeklist` (needs `geeklist_id:` and `BGG_TOKEN`). Before adding a site, read its terms.
+
+Add `roundup: true` to an `rss` line when the feed is a freebie blog (posts about offers, not the offers themselves):
+only the title, link and summary are kept, the blog page is not opened, priced deals are skipped, and the posts appear in
+their own "Freebie blog posts (not checked)" section with big sweepstakes ranked below samples.
 The fetcher refuses anything `robots.txt` disallows and stops asking a site for the rest of the run once it answers 403 or 429.
 
 `evergreen.yaml` holds fixed reminders (a weekly "check BGG contests" link, monthly Culture Pass, your own birthday rewards).

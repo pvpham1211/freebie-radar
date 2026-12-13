@@ -388,3 +388,31 @@ def test_phone_reddit_hobby_subs_need_more_than_the_word_win():
                                           {"author": "b", "age": "2h", "page_text": "Giveaway: win a copy of Rising Sun"}]}}
     items = sources.parse_phone_reddit(json.dumps(data), {"name": "r/boardgames", "sub": "boardgames"}, dt.date(2026, 12, 13))
     assert [i.title for i in items] == ["Giveaway: win a copy of Rising Sun"]
+
+
+def test_roundup_feed_posts_are_unchecked_leads_with_a_link():
+    src = {"name": "sample", "roundup": True}
+    items = sources.parse_rss(read("feed.xml"), src, TODAY)
+    assert len(items) == 1 and items[0].unchecked and items[0].type == "sweepstakes"
+    assert items[0].url == "https://games.example.com/giveaway" and "Blog post" in items[0].how_to_enter
+    assert score.how_to_enter(items[0]) == items[0].how_to_enter and score.score(items[0], PROFILE) <= 3
+
+
+def test_digest_lists_blog_posts_apart_from_reddit_leads(tmp_path):
+    rows = []
+    blog = Item(found_via="freebie-shark", title="Free coffee sample", url="https://blog.example.com/coffee", unchecked=True, type="sample")
+    lead = Item(found_via="r/freebies", title="Free chips in the app", url="https://www.reddit.com/r/freebies/new/", unchecked=True)
+    for it in (blog, lead):
+        score.score(it, PROFILE)
+        tracker.add(rows, it, TODAY, score.how_to_enter(it))
+    _, text, _ = digest.build(rows, TODAY)
+    assert text.index("REDDIT LEADS") < text.index("Free chips") < text.index("FREEBIE BLOG POSTS") < text.index("Free coffee sample")
+
+
+def test_roundup_feed_skips_priced_deals():
+    feed = ("<rss><channel>"
+            "<item><title>Amazon: Snack Mix - Only $4.39</title><link>https://b.example.com/1</link><description>free shipping</description></item>"
+            "<item><title>Free sample of hand cream</title><link>https://b.example.com/2</link><description>x</description></item>"
+            "</channel></rss>")
+    items = sources.parse_rss(feed, {"name": "blog", "roundup": True}, TODAY)
+    assert [(i.title, i.type) for i in items] == [("Free sample of hand cream", "sample")]
