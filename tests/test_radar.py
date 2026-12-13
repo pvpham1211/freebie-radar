@@ -338,3 +338,37 @@ def test_phone_reddit_drops_leads_whose_end_date_passed():
     assert _lead_ended("Win an ebike (09/30/2025) {WW} Gleam", today)
     assert not _lead_ended("Win a printer giveaway (12/31/2026) {US}", today)
     assert not _lead_ended("Win a printer giveaway, no date", today)
+
+
+def _phone_posts(sub):
+    import json
+    from radar import phonefeed
+    screens = json.loads((FIX / "phone_screens.json").read_text(encoding="utf-8"))[sub]
+    return phonefeed.split_posts(phonefeed.feed_lines(screens), sub)
+
+
+def test_phonefeed_reads_author_age_and_title():
+    posts = _phone_posts("3Dprinting")
+    assert [(p["author"], p["age"]) for p in posts[:2]] == [("zevelia", "24m"), ("lucasgamer5521", "26m")]
+    assert posts[0]["feed_first_line"].startswith("We made our own sound cube")
+
+
+def test_phonefeed_reads_year_old_posts_as_1y_and_skips_header_and_ads():
+    posts = _phone_posts("giveaways")
+    assert posts and all(p["age"] == "1y" for p in posts)
+    text = " ".join(p["page_text"] for p in posts)
+    assert "Sweepers" not in text and "Meta" not in text and "Product" not in text
+
+
+def test_phonefeed_header_does_not_match_title_lines():
+    from radar.phonefeed import HEADER
+    assert HEADER.match("zevelia \ufffd 24m") and HEADER.match("e TranceLifeUS ly \u2022 gleam.io")
+    assert not HEADER.match("Got 3d printer for christmas") and not HEADER.match("Giveaway: 5 Winners - Snapmaker")
+
+
+def test_phone_reddit_keeps_only_posts_from_the_last_day():
+    import json
+    old = {"subreddits": {"giveaways": [{"author": "a", "age": "1y", "page_text": "Win a tablet giveaway"},
+                                        {"author": "b", "age": "3h", "page_text": "Win a printer giveaway"}]}}
+    items = sources.parse_phone_reddit(json.dumps(old), {"name": "r/giveaways", "sub": "giveaways"}, dt.date(2026, 12, 13))
+    assert [i.title for i in items] == ["Win a printer giveaway"]

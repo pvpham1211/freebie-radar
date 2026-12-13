@@ -17,9 +17,13 @@ import sys
 import tempfile
 from pathlib import Path
 
+import time
+
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
 sys.path.insert(0, r"D:\boardgame-watch")
 import reddit_feed as rf  # noqa: E402  (also puts the phone helpers on the path)
+from radar import phonefeed  # noqa: E402
 
 OWNER = "freebie-radar"
 
@@ -28,6 +32,19 @@ def subs_from_config() -> list[str]:
     import yaml
     sources = yaml.safe_load((ROOT / "sources.yaml").read_text(encoding="utf-8"))["sources"]
     return [s["sub"] for s in sources if s.get("type") == "phone_reddit" and s.get("enabled", True)]
+
+
+def read_sub(phone, sub: str, screens: int, shots: Path) -> list[dict]:
+    """Open the subreddit sorted by new, scroll the feed, and split the OCR into posts (header row to vote row)."""
+    phone.open_url(f"https://www.reddit.com/r/{sub}/new/")
+    time.sleep(6)
+    pngs = []
+    for i in range(screens):
+        pngs.append(phone.screenshot(shots / f"{sub}_{i}.png"))
+        phone.scroll(1900, 700)
+        time.sleep(2)
+    lines = phonefeed.feed_lines(rf.rp.ocr(pngs), rf.rp.TOP_SAFE, rf.rp.BOTTOM_SAFE)
+    return phonefeed.split_posts(lines, sub)
 
 
 def main() -> int:
@@ -57,7 +74,7 @@ def main() -> int:
         with tempfile.TemporaryDirectory() as tmp:
             for sub in subs:
                 try:
-                    result["subreddits"][sub] = rf.read_sub(phone, sub, a.screens, Path(tmp))
+                    result["subreddits"][sub] = read_sub(phone, sub, a.screens, Path(tmp))
                 except Exception as e:  # noqa: BLE001 - one subreddit failing skips only itself
                     print(f"PROBLEM: r/{sub}: {e}")
                     result["subreddits"][sub] = []
