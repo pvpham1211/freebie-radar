@@ -65,9 +65,10 @@ def test_phone_reddit_leads():
     items = sources.parse_phone_reddit(read("reddit.json"), {"name": "r/elegoo", "sub": "elegoo"}, TODAY)
     assert [i.title for i in items] == [
         "[Giveaway] Winning a Centauri Carbon, 5 rolls of PLA Comment rules inside",
-        "Win a $250 Amazon Gift Card {US}",                 # the ad text and the link's domain line are left out
         "FREE printer giveaway, DM me on Telegram to claim",
-    ]                                                       # header, help post and the 6-day-old post are out
+    ]                           # header, help post, the 6-day-old post and the bare "Win a ..." (hobby subreddit) are out
+    assert sources.lead_title("You already ask your AI everything.\nly \u00b7 sweepwidget.com\nWin a $250 Amazon Gift Card {US}") == \
+        "Win a $250 Amazon Gift Card {US}"                  # the ad text and the link's domain line are left out
     assert all(i.unchecked and i.url.endswith("/r/elegoo/new/") for i in items)
     assert items[0].id != items[1].id
     assert "off-platform contact" in scam.flags(items[2])
