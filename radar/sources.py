@@ -176,12 +176,14 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
     items = []
     for post in posts:
         body, age = post.get("page_text") or post.get("feed_first_line") or "", (post.get("age") or "").strip()
-        title = lead_title(body)
+        hobby = src["sub"].lower() not in GIVEAWAY_SUBS
+        # in a hobby subreddit only the top of the post counts: text further down is often an ad the reader ran into
+        title = lead_title("\n".join([ln for ln in body.split("\n") if ln.strip()][:3]) if hobby else body)
         if len(title) < 8 or (post.get("author") or "").startswith("r/") or "Community highlights" in body:
             continue                                                         # no giveaway word, or the subreddit's own header
         if age and not re.fullmatch(r"\d+\s*(m|h|min|hr)s?|1\s*d", age):   # older than about a day
             continue
-        if src["sub"].lower() not in GIVEAWAY_SUBS and not HOBBY_WORDS.search(title):
+        if hobby and not HOBBY_WORDS.search(title):
             continue
         if _lead_ended(body, today):                                         # the title carries an end date that has passed
             continue

@@ -438,3 +438,10 @@ def test_github_commits_keeps_only_recent_add_commits():
     items = sources.parse_github_commits(json.dumps(commits), src, TODAY)
     assert [i.title for i in items] == ["Add Mapricot to geocoding services list"]
     assert items[0].unchecked and items[0].url == "https://g.example.com/2" and "free tier" in items[0].how_to_enter
+
+
+def test_phone_reddit_hobby_sub_ignores_ad_text_below_the_post():
+    import json
+    body = "Error 1264 When Using Centauri 2\nQuestion\nI submitted this to Elegoo support\nand order your PC for Christmas delivery. Plus, get financing & free shipping."
+    data = {"subreddits": {"elegoo": [{"author": "a", "age": "48m", "page_text": body}]}}
+    assert sources.parse_phone_reddit(json.dumps(data), {"name": "r/elegoo", "sub": "elegoo"}, TODAY) == []
