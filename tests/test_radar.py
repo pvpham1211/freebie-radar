@@ -329,3 +329,12 @@ def test_top_list_caps_one_type():
         score.score(it, PROFILE)
         tracker.add(rows, it, TODAY, "go")
     assert len(digest.pick_top(rows)) == 4
+
+
+def test_phone_reddit_drops_leads_whose_end_date_passed():
+    from radar.sources import _lead_ended
+    today = dt.date(2026, 12, 13)
+    assert _lead_ended("Win a tablet giveaway (9/8/25) {WW}", today)
+    assert _lead_ended("Win an ebike (09/30/2025) {WW} Gleam", today)
+    assert not _lead_ended("Win a printer giveaway (12/31/2026) {US}", today)
+    assert not _lead_ended("Win a printer giveaway, no date", today)

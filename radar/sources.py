@@ -126,6 +126,17 @@ def lead_title(page_text: str) -> str:
     return title or lines[hit][:140]
 
 
+def _lead_ended(text: str, today: dt.date) -> bool:
+    """True when every M/D/Y date written in the post (r/giveaways puts the end date in the title) is in the past."""
+    dates = []
+    for m, d, y in re.findall(r"(?<!\d)(\d{1,2})/(\d{1,2})/(\d{4}|\d{2})(?!\d)", text):
+        try:
+            dates.append(dt.date(int(y) + (2000 if len(y) == 2 else 0), int(m), int(d)))
+        except ValueError:
+            pass
+    return bool(dates) and max(dates) < today
+
+
 def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
     """The JSON the phone reader writes (local/phone_reddit.py): OCR of the feed, so every item is an unchecked lead."""
     posts = json.loads(text).get("subreddits", {}).get(src["sub"], [])
@@ -136,6 +147,8 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
         if len(title) < 8 or (post.get("author") or "").startswith("r/") or "Community highlights" in body:
             continue                                                         # no giveaway word, or the subreddit's own header
         if age and not re.fullmatch(r"\d+\s*(m|h|min|hr)s?|1\s*d", age):   # older than about a day
+            continue
+        if _lead_ended(body, today):                                         # the title carries an end date that has passed
             continue
         items.append(Item(found_via=src["name"], title=title, url=f"https://www.reddit.com/r/{src['sub']}/new/",
                           summary=clean(body)[:300], unchecked=True))
