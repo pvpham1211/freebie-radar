@@ -372,3 +372,18 @@ def test_phone_reddit_keeps_only_posts_from_the_last_day():
                                         {"author": "b", "age": "3h", "page_text": "Win a printer giveaway"}]}}
     items = sources.parse_phone_reddit(json.dumps(old), {"name": "r/giveaways", "sub": "giveaways"}, dt.date(2026, 12, 13))
     assert [i.title for i in items] == ["Win a printer giveaway"]
+
+
+def test_lead_title_stops_at_the_flair_row():
+    body = "Free Chef Boyardee Skillet at Jewel-Osco\nUS only\nBoyardee\nSKILLET FREE\nOffer details"
+    assert sources.lead_title(body) == "Free Chef Boyardee Skillet at Jewel-Osco"
+    assert sources.lead_title("August Samsung Galaxy Tablet\nGiveaway (9/8/26) {WW}\nKingSumo I Repost\njam1974") == \
+        "August Samsung Galaxy Tablet Giveaway (9/8/26) {WW}"
+
+
+def test_phone_reddit_hobby_subs_need_more_than_the_word_win():
+    import json
+    data = {"subreddits": {"boardgames": [{"author": "a", "age": "2h", "page_text": "My opponent predicted I would win the race"},
+                                          {"author": "b", "age": "2h", "page_text": "Giveaway: win a copy of Rising Sun"}]}}
+    items = sources.parse_phone_reddit(json.dumps(data), {"name": "r/boardgames", "sub": "boardgames"}, dt.date(2026, 12, 13))
+    assert [i.title for i in items] == ["Giveaway: win a copy of Rising Sun"]

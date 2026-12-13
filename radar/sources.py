@@ -107,6 +107,8 @@ def parse_bgg_geeklist(text: str, src: dict, today: dt.date) -> list[Item]:
     return items
 
 
+# the flair row under a post title ("US only", "[Facebook]", "Gleam | Repost"): the title ends there
+FLAIR_LINE = re.compile(r"^(?:(?:us|usa|canada|uk|eu|worldwide)\s+only|\[[^\]]{2,25}\]|\w[\w ]{1,14}\s[|Il]\s(?:repost|new)\b.*)$", re.I)
 DOMAIN_LINE = re.compile(r"^.{0,25}\b[\w-]+\.(com|net|org|io|co|me|gg|app|shop)\b.{0,5}$", re.I)
 
 
@@ -120,7 +122,7 @@ def lead_title(page_text: str) -> str:
     begin = hit - 1 if hit and not DOMAIN_LINE.match(lines[hit - 1]) else hit
     title = ""
     for line in lines[begin:]:
-        if DOMAIN_LINE.match(line) or len(title) + len(line) > 140:
+        if DOMAIN_LINE.match(line) or FLAIR_LINE.match(line) or len(title) + len(line) > 140:
             break
         title = f"{title} {line}".strip()
     return title or lines[hit][:140]
@@ -137,6 +139,11 @@ def _lead_ended(text: str, today: dt.date) -> bool:
     return bool(dates) and max(dates) < today
 
 
+# in hobby subreddits "win" is everyday talk about games, so a lead there needs a clearer word
+HOBBY_WORDS = re.compile(r"\b(giveaways?|give-aways?|contests?|sweepstakes?|raffles?|freebies?|free)\b", re.I)
+GIVEAWAY_SUBS = {"freebies", "giveaways", "sweepstakes"}
+
+
 def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
     """The JSON the phone reader writes (local/phone_reddit.py): OCR of the feed, so every item is an unchecked lead."""
     posts = json.loads(text).get("subreddits", {}).get(src["sub"], [])
@@ -147,6 +154,8 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
         if len(title) < 8 or (post.get("author") or "").startswith("r/") or "Community highlights" in body:
             continue                                                         # no giveaway word, or the subreddit's own header
         if age and not re.fullmatch(r"\d+\s*(m|h|min|hr)s?|1\s*d", age):   # older than about a day
+            continue
+        if src["sub"].lower() not in GIVEAWAY_SUBS and not HOBBY_WORDS.search(title):
             continue
         if _lead_ended(body, today):                                         # the title carries an end date that has passed
             continue
