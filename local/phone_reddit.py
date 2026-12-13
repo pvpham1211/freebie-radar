@@ -31,6 +31,9 @@ def subs_from_config() -> list[str]:
 
 
 def main() -> int:
+    if sys.stdout is None:  # started by Task Scheduler with pythonw: no console, so keep a log
+        sys.stdout = sys.stderr = open(Path(__file__).with_suffix(".log"), "a", encoding="utf-8", buffering=1)
+        print(f"--- {dt.datetime.now():%Y-%m-%d %H:%M}")
     sys.stdout.reconfigure(errors="replace")
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--data", type=Path, required=True)
@@ -66,7 +69,7 @@ def main() -> int:
     print(f"read {n} posts from {len(subs)} subreddits -> {out}")
     if (a.data / ".git").exists() and subprocess.run(["git", "-C", str(a.data), "remote"], capture_output=True, text=True).stdout.strip():
         for cmd in (["add", str(out)], ["commit", "-m", f"Phone Reddit reading {result['date']}"], ["pull", "--rebase"], ["push"]):
-            subprocess.run(["git", "-C", str(a.data), *cmd], check=False)
+            subprocess.run(["git", "-C", str(a.data), *cmd], check=False, stdout=sys.stdout, stderr=sys.stderr)
     return 0 if n else 1
 
 
