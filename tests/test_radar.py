@@ -406,7 +406,7 @@ def test_digest_lists_blog_posts_apart_from_reddit_leads(tmp_path):
         score.score(it, PROFILE)
         tracker.add(rows, it, TODAY, score.how_to_enter(it))
     _, text, _ = digest.build(rows, TODAY)
-    assert text.index("REDDIT LEADS") < text.index("Free chips") < text.index("FREEBIE BLOG POSTS") < text.index("Free coffee sample")
+    assert text.index("REDDIT LEADS") < text.index("Free chips") < text.index("FREEBIES FROM BLOGS") < text.index("Free coffee sample")
 
 
 def test_roundup_feed_skips_priced_deals():
@@ -445,3 +445,25 @@ def test_phone_reddit_hobby_sub_ignores_ad_text_below_the_post():
     body = "Error 1264 When Using Centauri 2\nQuestion\nI submitted this to Elegoo support\nand order your PC for Christmas delivery. Plus, get financing & free shipping."
     data = {"subreddits": {"elegoo": [{"author": "a", "age": "48m", "page_text": body}]}}
     assert sources.parse_phone_reddit(json.dumps(data), {"name": "r/elegoo", "sub": "elegoo"}, TODAY) == []
+
+
+def test_digest_gives_blog_sweepstakes_their_own_section():
+    rows = []
+    sample = Item(found_via="freebie-shark", title="Free coffee sample", url="https://blog.example.com/coffee", unchecked=True, type="sample")
+    draw = Item(found_via="freebie-shark", title="Snack Sweepstakes (50 Winners)", url="https://blog.example.com/snack", unchecked=True, type="sweepstakes")
+    for it in (draw, sample):
+        score.score(it, PROFILE)
+        tracker.add(rows, it, TODAY, score.how_to_enter(it))
+    _, text, _ = digest.build(rows, TODAY)
+    assert text.index("FREEBIES FROM BLOGS") < text.index("Free coffee sample") < text.index("SWEEPSTAKES FROM BLOGS") < text.index("Snack Sweepstakes")
+
+
+def test_roundup_skips_kinds_the_owner_passed_over():
+    from radar.sources import ROUNDUP_UNWANTED
+    for title in ("78 FREE Kindle eBook Downloads", "FREE Winter Play Lodge Workshop at Lowe's", "Free Santa Photos at Petsmart",
+                  "FREE Vaseline Comfort Body Lotion at Target", "Michaels Has Free Craft Classes", "Possible FREE Blue Buffalo Bits"):
+        assert ROUNDUP_UNWANTED.search(title), title
+    for title in ("FREE Krispy Kreme Doughnut on December 18th", "Tostitos Instant Win Game (10,001 Winners)",
+                  "Game Show Network 25 Days of Christmas Instant Win Sweepstakes", "Score 500 Free Dell Rewards Points This Week!",
+                  "Apply to Score a FREE Shark StainForce Spot & Stain Cleaner", "QuickChek 31 Days of Freebies"):
+        assert not ROUNDUP_UNWANTED.search(title), title

@@ -27,11 +27,13 @@ sources:
   - {name: sweeties-sweeps, type: rss, url: "https://sweetiessweeps.com/feed/", roundup: true, enabled: true, odds: long shot}
   - {name: hunt4freebies, type: rss, url: "https://hunt4freebies.com/feed/", roundup: true, enabled: true, odds: medium}
   - {name: the-freebie-guy, type: rss, url: "https://thefreebieguy.com/freebies/feed/", roundup: true, enabled: true, odds: medium}
-  - {name: isthereanydeal-free-games, type: rss, url: "https://isthereanydeal.com/feeds/US/giveaways.rss", roundup: true, enabled: true, odds: guaranteed}
+  # Off since 2026-12-13: the owner did not pick any free games.
+  - {name: isthereanydeal-free-games, type: rss, url: "https://isthereanydeal.com/feeds/US/giveaways.rss", roundup: true, enabled: false, odds: guaranteed}
 
   # GitHub's public list of free developer and AI tool tiers, read through GitHub's official API: each "Add ..." change is a newly listed free tier.
+  # Off since 2026-12-13: the owner did not pick any of the developer tools.
   - {name: developer-free-tiers, type: github_commits, url: "https://api.github.com/repos/ripienaar/free-for-dev/commits?per_page=40", only: "^add(ed|s)?\\b",
-     how: "Newly listed free developer tool: open the change to see what it is and what the free tier covers.", enabled: true, odds: guaranteed}
+     how: "Newly listed free developer tool: open the change to see what it is and what the free tier covers.", enabled: false, odds: guaranteed}
 
   # Needs an approved BoardGameGeek application (BGG_TOKEN secret) and this month's geeklist id.
   - {name: bgg-games-4-geekgold, type: bgg_geeklist, geeklist_id: 0, enabled: false, odds: niche}

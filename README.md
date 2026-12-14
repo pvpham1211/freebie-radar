@@ -91,7 +91,7 @@ Types: `rss` (any RSS or Atom feed, kept when a title or summary has a giveaway 
 
 Add `roundup: true` to an `rss` line when the feed is a freebie blog (posts about offers, not the offers themselves):
 only the title, link and summary are kept, the blog page is not opened, posts whose title does not say free or prize, and priced deals, are skipped, and the posts appear in
-their own "Freebie blog posts (not checked)" section with big sweepstakes ranked below samples.
+two sections of their own: "Freebies from blogs (not checked)" and "Sweepstakes from blogs (not checked)".
 The fetcher refuses anything `robots.txt` disallows and stops asking a site for the rest of the run once it answers 403 or 429.
 
 `evergreen.yaml` holds fixed reminders (a weekly "check BGG contests" link, monthly Culture Pass, your own birthday rewards).

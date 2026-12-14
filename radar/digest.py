@@ -62,7 +62,9 @@ def build(rows: list[dict], today: dt.date, repo: str = "", evergreen: list[dict
     fresh = sorted((r for r in rows if r["notes"].startswith(LEAD_NOTE) and r["found_date"] == t and r["status"] == "open"),
                    key=lambda r: (-int(r["score"] or 0), r["category"] in ("general freebies", "other")))
     leads = [r for r in fresh if r["found_via"].startswith("r/")][:10]
-    posts = [r for r in fresh if not r["found_via"].startswith("r/")][:15]
+    blog = [r for r in fresh if not r["found_via"].startswith("r/")]
+    posts = [r for r in blog if r["type"] != "sweepstakes"][:12]
+    draws = [r for r in blog if r["type"] == "sweepstakes"][:15]
     daily, ending = reminders
     txt: list[str] = [f"Freebie Radar, {today.strftime('%a %b %d').replace(' 0', ' ')}", ""]
     htm: list[str] = []
@@ -119,8 +121,12 @@ def build(rows: list[dict], today: dt.date, repo: str = "", evergreen: list[dict
         for r in leads:
             card(r, show_rules=False)
     if posts:
-        section("Freebie blog posts (not checked)")
+        section("Freebies from blogs (not checked)")
         for r in posts:
+            card(r, show_rules=False)
+    if draws:
+        section("Sweepstakes from blogs (not checked)")
+        for r in draws:
             card(r, show_rules=False)
     due = evergreen_due(evergreen or [], today)
     if due:
