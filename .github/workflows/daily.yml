@@ -1,7 +1,9 @@
 name: Daily digest
 on:
   schedule:
-    - cron: "0 11,12 * * *"   # 7am New York is 11:00 UTC in summer and 12:00 UTC in winter; the job runs once
+    # 7am New York is 11:00 UTC in summer and 12:00 UTC in winter. GitHub starts scheduled runs late or skips them
+    # (2026-12-14: none by 9:45am), so there are hourly slots through early afternoon; the job still runs once a day.
+    - cron: "23 11-18 * * *"
   workflow_dispatch:
 permissions:
   contents: read
