@@ -3,7 +3,8 @@
 sources:
   # Off since 2026-12-13: the owner does not want design contests.
   - {name: cardboard-edison, type: cardboard_edison, url: "https://cardboardedison.com/contests", enabled: false, odds: niche}
-  - {name: culture-pass, type: culturepass, url: "https://www.culturepass.nyc/branch-programs", enabled: true}
+  # Off since 2026-12-13: the owner does not want Culture Pass events.
+  - {name: culture-pass, type: culturepass, url: "https://www.culturepass.nyc/branch-programs", enabled: false}
 
   # Read off the phone's Reddit app by local/phone_reddit.py (titles only, shown as unchecked leads).
   - {name: r/freebies, type: phone_reddit, sub: freebies, enabled: true, odds: medium}
