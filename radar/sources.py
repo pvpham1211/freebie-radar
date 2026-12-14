@@ -18,9 +18,9 @@ GIVEAWAY_WORDS = re.compile(r"giveaway|give-away|giving away|sweepstakes|contest
 
 ROUNDUP_KEEP = re.compile(r"\bfree\b|freebies?|samples?|giveaway|give-away|giving away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
 ROUNDUP_DEAL = re.compile(r"[$¢]\s?\d|\d\s?[¢%]|\bbuy\s+\w+,?\s+get\b|\bbogo\b|\bw/|\bwith (any |a |an |your )?(purchase|order)|"
-                          r"free (shipping|delivery|returns)|\boff\b|\broundup\b", re.I)
+                          r"free (shipping|delivery|returns)|\bpurchase\b|\boff\b|\broundup\b", re.I)
 # Kinds of blog post the owner passed over when picking from the 2026-12-13 finds.
-ROUNDUP_UNWANTED = re.compile(r"kindle|e-?books?|workshop|santa|craft class|free events?\b|ornament|petco|petsmart|blue buffalo|"
+ROUNDUP_UNWANTED = re.compile(r"kindle|e-?books?|workshop|santa|craft class|\bevents?\b|ornament|petco|petsmart|blue buffalo|"
                               r"\bpup\b|lotion|parfum|perfume|photo deals|apple tv|nintendo", re.I)
 PRIZE_DRAW = re.compile(r"giveaway|give-away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
 
