@@ -422,7 +422,7 @@ def test_roundup_feed_needs_a_freebie_word_in_the_title():
     def one(title):
         feed = f"<rss><channel><item><title>{title}</title><link>https://b.example.com/1</link><description>free stuff</description></item></channel></rss>"
         return len(sources.parse_rss(feed, {"name": "blog", "roundup": True}, TODAY))
-    assert one("FREE Krispy Kreme Doughnut on December 18th") == 1 and one("Brand Holiday Sweepstakes (3 Winners)") == 1
+    assert one("FREE Coffee Sample by Mail on December 18th") == 1 and one("Brand Holiday Sweepstakes (3 Winners)") == 1
     assert one("Target Deal of the Day") == 0 and one("Buy 1 Get 1 FREE Sunglasses") == 0
     assert one("Daily Roundup: Best Freebies and Sweepstakes") == 0 and one("Quay sunglasses 40% Off plus free gift") == 0
 
@@ -494,3 +494,24 @@ def test_fetcher_judges_cache_age_by_its_own_record_not_file_dates(tmp_path):
     again = Fetcher(tmp_path, min_delay=0)
     again._session = Session()
     assert again.get(url) == "new feed" and Session.calls == 1      # recorded as just fetched: served from cache
+
+
+def test_in_store_freebies_are_recognised():
+    from radar.sources import IN_STORE
+    for title in ("FREE Kinder Chocolate 4 Bars at Walmart", "FREE Snoopy Beanie from Burger King (December 14)",
+                  "24 Days of Casey's Rewards - FREE Sour Patch!", "FREE Krispy Kreme Doughnut on National Ugly Sweater Day",
+                  "QuickChek 31 Days of Freebies - FREE Item Every Day in December"):
+        assert IN_STORE.search(title), title
+    for title in ("FREE Hi-Chew Item Drops Today December 13 at 2:30PM (12 Days of Chewmas)", "Score 500 Free Dell Rewards Points This Week!",
+                  "Apply to Score a FREE Shark StainForce Spot & Stain Cleaner", "2 FREE Tickets to See Zero A.D.: The Birth of Christ"):
+        assert not IN_STORE.search(title), title
+
+
+def test_roundup_feed_drops_in_store_freebies_but_keeps_sweepstakes(tmp_path):
+    feed = ('<rss><channel>'
+            '<item><title>FREE Duracell Batteries at Office Depot</title><link>https://b.example.com/1</link></item>'
+            '<item><title>Taco Bell Nacho Fries for Life Sweepstakes</title><link>https://b.example.com/2</link></item>'
+            '<item><title>Free coffee sample by mail</title><link>https://b.example.com/3</link></item>'
+            '</channel></rss>')
+    items = sources.parse_rss(feed, {"name": "blog", "roundup": True}, TODAY)
+    assert [i.title for i in items] == ["Taco Bell Nacho Fries for Life Sweepstakes", "Free coffee sample by mail"]

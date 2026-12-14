@@ -22,6 +22,12 @@ ROUNDUP_DEAL = re.compile(r"[$¢]\s?\d|\d\s?[¢%]|\bbuy\s+\w+,?\s+get\b|\bbogo\b
 # Kinds of blog post the owner passed over when picking from the 2026-12-13 finds.
 ROUNDUP_UNWANTED = re.compile(r"kindle|e-?books?|workshop|santa|craft class|\bevents?\b|ornament|petco|petsmart|blue buffalo|"
                               r"\bpup\b|lotion|parfum|perfume|photo deals|apple tv|nintendo", re.I)
+# Freebies you have to collect in a shop or restaurant (the owner dropped these 2026-12-14). A title that names a
+# place after "at"/"from", or a shop or restaurant chain. Online shops and apps are let through.
+IN_STORE = re.compile(r"\b(?:at|from|in) (?!Amazon|Apple TV|Epic|Steam|Google|Home\b|Checkout\b)(?:the )?[A-Z]|\bin[- ]stores?\b|"
+                      r"\b(?:Casey|Kwik Trip|QuickChek|Murphy USA|Parker.s Kitchen|Krispy Kreme|Burger King|\bBK\b|Dutch Bros|"
+                      r"Walgreens|Walmart|Target|CVS|Kroger|Albertsons|Safeway|Jewel-Osco|Natural Grocers|Aislemas|Wawa|Sheetz|"
+                      r"7-Eleven|McDonald|Wendy|Chick-fil-A|Dunkin|Starbucks|Chipotle|Taco Bell|Office Depot|Lowe.s|Home Depot)")
 PRIZE_DRAW = re.compile(r"giveaway|give-away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
 
 
@@ -53,6 +59,8 @@ def parse_rss(text: str, src: dict, today: dt.date) -> list[Item]:
                 continue                               # the title itself must say free or prize, and not be a priced deal
             item.unchecked = True
             item.type = "sweepstakes" if PRIZE_DRAW.search(title) else "sample"
+            if item.type == "sample" and IN_STORE.search(title):
+                continue
             item.how_to_enter = "Blog post about an offer: open it, follow its link to the offer and read the terms there yourself."
         items.append(item)
     return items
@@ -187,6 +195,8 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
         if age and not re.fullmatch(r"\d+\s*(m|h|min|hr)s?|1\s*d", age):   # older than about a day
             continue
         if hobby and not HOBBY_WORDS.search(title):
+            continue
+        if not hobby and not PRIZE_DRAW.search(title) and IN_STORE.search(title):   # a freebie to collect in a shop
             continue
         if _lead_ended(body, today):                                         # the title carries an end date that has passed
             continue
