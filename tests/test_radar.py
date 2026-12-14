@@ -467,3 +467,30 @@ def test_roundup_skips_kinds_the_owner_passed_over():
                   "Game Show Network 25 Days of Christmas Instant Win Sweepstakes", "Score 500 Free Dell Rewards Points This Week!",
                   "Apply to Score a FREE Shark StainForce Spot & Stain Cleaner", "QuickChek 31 Days of Freebies"):
         assert not ROUNDUP_UNWANTED.search(title), title
+
+
+def test_fetcher_judges_cache_age_by_its_own_record_not_file_dates(tmp_path):
+    import hashlib
+    from radar.fetch import Fetcher
+
+    class Reply:
+        status_code, encoding = 200, "utf-8"
+        def __init__(self, body): self.text, self.raw = body, self
+        def read(self, n, decode_content=True): return self.text.encode()
+
+    class Session:
+        headers, calls = {}, 0
+        def get(self, url, **kw):
+            if url.endswith("/robots.txt"):
+                return Reply("")
+            Session.calls += 1
+            return Reply("new feed")
+
+    url = "https://blog.example.com/feed"
+    f = Fetcher(tmp_path, min_delay=0)
+    f._session = Session()
+    (tmp_path / (hashlib.sha1(url.encode()).hexdigest() + ".txt")).write_text("old feed", encoding="utf-8")   # fresh file date, as after a git checkout
+    assert f.get(url) == "new feed" and Session.calls == 1
+    again = Fetcher(tmp_path, min_delay=0)
+    again._session = Session()
+    assert again.get(url) == "new feed" and Session.calls == 1      # recorded as just fetched: served from cache

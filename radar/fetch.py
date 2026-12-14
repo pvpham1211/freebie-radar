@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import time
 from pathlib import Path
@@ -66,6 +67,13 @@ class Fetcher:
     def __init__(self, cache_dir: Path, contact: str = "", min_delay: float = 5.0, offline: bool = False):
         self.cache = Path(cache_dir)
         self.cache.mkdir(parents=True, exist_ok=True)
+        # When each page was fetched. Kept in a file, not read from file dates: a fresh git checkout makes every
+        # cached file look new, which once made the daily run reuse the previous day's feeds.
+        self._times_path = self.cache / "times.json"
+        try:
+            self._times: dict[str, float] = json.loads(self._times_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self._times = {}
         self.user_agent = f"{TOKEN}/0.1 ({contact or 'personal daily giveaway digest, one request per page per day'})"
         self.min_delay, self.offline = min_delay, offline
         self.notes: list[str] = []          # shown in the digest footer, so skipped pages are visible
@@ -90,10 +98,11 @@ class Fetcher:
                 self._robots[host_url] = None
         return self._robots[host_url]
 
-    def get(self, url: str, ttl_hours: float = 20, headers: dict | None = None) -> str | None:
+    def get(self, url: str, ttl_hours: float = 6, headers: dict | None = None) -> str | None:
         """Page text, or None if robots.txt forbids it or the fetch failed (a note says which)."""
-        path = self.cache / (hashlib.sha1(url.encode()).hexdigest() + ".txt")
-        if path.exists() and (self.offline or time.time() - path.stat().st_mtime < ttl_hours * 3600):
+        key = hashlib.sha1(url.encode()).hexdigest()
+        path = self.cache / (key + ".txt")
+        if path.exists() and (self.offline or time.time() - self._times.get(key, 0) < ttl_hours * 3600):
             return path.read_text(encoding="utf-8")
         if self.offline:
             return None
@@ -128,4 +137,6 @@ class Fetcher:
             return None
         text = body.decode(r.encoding or "utf-8", errors="replace")
         path.write_text(text, encoding="utf-8")
+        self._times[key] = time.time()
+        self._times_path.write_text(json.dumps(self._times, indent=0, sort_keys=True), encoding="utf-8")
         return text
