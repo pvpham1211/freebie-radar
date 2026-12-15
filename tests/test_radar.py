@@ -515,3 +515,36 @@ def test_roundup_feed_drops_in_store_freebies_but_keeps_sweepstakes(tmp_path):
             '</channel></rss>')
     items = sources.parse_rss(feed, {"name": "blog", "roundup": True}, TODAY)
     assert [i.title for i in items] == ["Taco Bell Nacho Fries for Life Sweepstakes", "Free coffee sample by mail"]
+
+
+# ---- Exa search --------------------------------------------------------------------------------------------
+
+EXA_JSON = """{"results": [
+ {"title": "Monthly 3D Printer Giveaway | MatterHackers", "url": "https://www.matterhackers.com/articles/monthly-3d-printer-giveaway",
+  "highlights": ["Win a Bambu Lab A1 Mini 3D printer. The Sweepstakes ends on December 31, 2026 at 11:59 PM Pacific Time."]},
+ {"title": "RWBY Ultimate Holiday Giveaway", "url": "https://shop.example.com/rwby",
+  "highlights": ["The giveaway starts on 11/25/2026 and ends on 12/9/2026!"]},
+ {"title": "QIDI Tech Christmas Giveaway - 7 Winners", "url": "https://www.sweepsadvantage.com/qidi", "highlights": ["Enter to win."]},
+ {"title": "Best 3D printers of 2026", "url": "https://example.com/review", "highlights": ["We tested twelve printers."]}
+]}"""
+
+
+def test_exa_keeps_open_sponsor_pages_only():
+    found = sources.parse_exa(EXA_JSON, {"name": "exa-3d-printing"}, dt.date(2026, 12, 15))
+    assert [i.url for i in found] == ["https://www.matterhackers.com/articles/monthly-3d-printer-giveaway"]
+    assert not found[0].unchecked and found[0].found_via == "exa-3d-printing"
+    assert found[0].end_date == "2026-12-31"
+
+
+def test_exa_source_is_skipped_with_a_note_when_no_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    src = [{"name": "exa-a", "type": "exa", "query": "q"}, {"name": "exa-b", "type": "exa", "query": "q"}]
+    items, notes = sources.collect(src, None, tmp_path, TODAY)
+    assert items == [] and notes == ["Exa search skipped: EXA_API_KEY not set"]
+
+
+def test_exa_search_is_asked_once_a_day(tmp_path):
+    cache = tmp_path / "cache" / "exa"
+    cache.mkdir(parents=True)
+    (cache / f"{TODAY.isoformat()}-exa-a.json").write_text(EXA_JSON, encoding="utf-8")
+    assert sources.exa_search({"name": "exa-a", "query": "q"}, "no-key-needed", tmp_path, TODAY) == EXA_JSON

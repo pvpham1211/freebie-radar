@@ -205,7 +205,45 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
     return items
 
 
-PARSERS = {"rss": parse_rss, "github_commits": parse_github_commits, "cardboard_edison": parse_cardboard_edison, "culturepass": parse_culturepass,
+# Sites that list other people's giveaways. Exa results from them are skipped: only a sponsor's own page is kept.
+LISTING_SITES = re.compile(r"sweepsadvantage|sweepsatlas|gleamfinder|gleamgiveaways|giveaway\.ninja|online-sweepstakes|"
+                           r"sweetiessweeps|contestgirl|giveawayfrenzy|infinitesweeps", re.I)
+EXA_END = re.compile(r"\b(ends?|ending|closes?|deadline|through|until)\b[^.]{0,60}", re.I)
+
+
+def exa_search(src: dict, key: str, data_dir: Path, today: dt.date) -> str:
+    """One Exa web search (official API, https://docs.exa.ai/reference/search). Asked once a day per source, then kept on disk."""
+    import requests
+
+    cache = Path(data_dir) / "cache" / "exa" / f"{today.isoformat()}-{re.sub(r'[^a-z0-9]+', '-', src['name'].lower())}.json"
+    if cache.exists():
+        return cache.read_text(encoding="utf-8")
+    body = {"query": f"{src['query']} Open in {today:%B %Y}.", "numResults": int(src.get("results", 10)), "type": "auto",
+            "contents": {"highlights": True}}
+    r = requests.post("https://api.exa.ai/search", json=body, headers={"x-api-key": key}, timeout=60)
+    r.raise_for_status()
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(r.text, encoding="utf-8")
+    return r.text
+
+
+def parse_exa(text: str, src: dict, today: dt.date) -> list[Item]:
+    """Exa search results. Keeps a sponsor's own giveaway page that does not already say it has ended."""
+    items = []
+    for r in json.loads(text).get("results", []):
+        title, url = clean(r.get("title") or ""), (r.get("url") or "").strip()
+        summary = clean(" ".join(r.get("highlights") or []) or r.get("text") or "")
+        if not url or LISTING_SITES.search(url) or not PRIZE_DRAW.search(f"{title} {summary}"):
+            continue
+        ends = [d for d in (find_date(m.group(0), today) for m in EXA_END.finditer(summary)) if d]
+        if ends and max(ends) < today:                 # every end date the page gives has passed
+            continue
+        items.append(Item(found_via=src["name"], title=title[:140], url=url, summary=summary[:600],
+                          end_date=max(ends).isoformat() if ends else ""))
+    return items
+
+
+PARSERS = {"exa": parse_exa, "rss": parse_rss, "github_commits": parse_github_commits, "cardboard_edison": parse_cardboard_edison, "culturepass": parse_culturepass,
            "bgg_geeklist": parse_bgg_geeklist, "phone_reddit": parse_phone_reddit}
 
 
@@ -229,6 +267,12 @@ def collect(sources: list[dict], fetcher, data_dir: Path, today: dt.date) -> tup
                                    headers={"Authorization": f"Bearer {token}"}) if token else None
                 if not token:
                     notes.append(f"{src['name']}: BGG_TOKEN not set")
+            elif kind == "exa":
+                key = os.environ.get("EXA_API_KEY")
+                text = exa_search(src, key, Path(data_dir), today) if key else None
+                note = "Exa search skipped: EXA_API_KEY not set"
+                if not key and note not in notes:
+                    notes.append(note)
             else:
                 text = fetcher.get(src["url"])
             if text is None:
@@ -239,7 +283,7 @@ def collect(sources: list[dict], fetcher, data_dir: Path, today: dt.date) -> tup
                 if src.get("roundup") and it.type == "sweepstakes":
                     it.odds_tier = "long shot"         # blogs mostly list big national draws
             items += found
-            if not found and kind not in ("phone_reddit", "rss"):
+            if not found and kind not in ("phone_reddit", "rss", "exa"):
                 notes.append(f"{src['name']}: page read but nothing parsed (layout may have changed)")
         except Exception as e:  # noqa: BLE001 - one broken source must not stop the digest
             notes.append(f"{src.get('name', kind)}: {type(e).__name__}: {e}")

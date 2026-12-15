@@ -39,6 +39,7 @@ jobs:
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
           DIGEST_TO: ${{ secrets.DIGEST_TO }}
           BGG_TOKEN: ${{ secrets.BGG_TOKEN }}
+          EXA_API_KEY: ${{ secrets.EXA_API_KEY }}
           RADAR_DATA_REPO: ${{ vars.DATA_REPO }}
           RADAR_CONTACT: ${{ vars.RADAR_CONTACT }}
       - name: Save tracker and cache
