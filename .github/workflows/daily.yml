@@ -4,6 +4,9 @@ on:
     # 7am New York is 11:00 UTC in summer and 12:00 UTC in winter. GitHub starts scheduled runs late or skips them
     # (2026-12-14: none by 9:45am), so there are hourly slots through early afternoon; the job still runs once a day.
     - cron: "23 11-18 * * *"
+  push:                         # the home PC's 6:15am task pushes trigger/last.txt (local/phone_reddit.py --start-digest)
+    branches: [main]
+    paths: ["trigger/**"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,7 +32,7 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - id: run
-        run: python -m radar run --data data --site site ${{ github.event_name == 'schedule' && '--scheduled' || '' }}
+        run: python -m radar run --data data --site site ${{ github.event_name == 'schedule' && '--scheduled' || github.event_name == 'push' && '--scheduled --hour 0' || '' }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}

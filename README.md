@@ -60,7 +60,7 @@ Secrets live only in GitHub Actions secrets or environment variables, never in t
 Clone the data repo to the PC and schedule this daily, before 7 AM:
 
 ```
-D:\my-new-project\.venv\Scripts\python.exe D:\freebie-radar\local\phone_reddit.py --data D:\freebie-radar-data
+D:\my-new-project\.venv\Scripts\python.exe D:\freebie-radar\local\phone_reddit.py --data D:\freebie-radar-data --start-digest
 ```
 
 It is read-only: it scrolls feeds and takes screenshots. It never opens a post, votes, joins, comments or logs in.

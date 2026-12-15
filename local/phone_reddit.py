@@ -47,6 +47,20 @@ def read_sub(phone, sub: str, screens: int, shots: Path) -> list[dict]:
     return phonefeed.split_posts(lines, sub)
 
 
+def start_digest() -> None:
+    """Push a one-line change to trigger/last.txt in the code repo: the daily workflow runs on that push.
+
+    GitHub's own schedule started runs many hours late or not at all (2026-12-13 to 15), so this PC starts the digest."""
+    repo, today = Path(__file__).resolve().parents[1], dt.date.today().isoformat()
+    git = lambda *cmd: subprocess.run(["git", "-C", str(repo), *cmd], check=False, stdout=sys.stdout, stderr=sys.stderr).returncode
+    git("pull", "--rebase", "--autostash")
+    (repo / "trigger").mkdir(exist_ok=True)
+    (repo / "trigger" / "last.txt").write_text(today + "\n", encoding="utf-8")
+    git("add", "trigger/last.txt")
+    git("commit", "-m", f"Start daily digest {today}", "--", "trigger/last.txt")
+    print("digest start pushed" if git("push") == 0 else "PROBLEM: could not push the digest start")
+
+
 def main() -> int:
     if sys.stdout is None:  # started by Task Scheduler with pythonw: no console, so keep a log
         sys.stdout = sys.stderr = open(Path(__file__).with_suffix(".log"), "a", encoding="utf-8", buffering=1)
@@ -57,6 +71,7 @@ def main() -> int:
     ap.add_argument("--subs", nargs="+")
     ap.add_argument("--screens", type=int, default=8, help="feed screens read per subreddit")
     ap.add_argument("--lock-wait", type=float, default=30, help="minutes to wait if another task has the phone")
+    ap.add_argument("--start-digest", action="store_true", help="afterwards push trigger/last.txt so GitHub runs the daily digest")
     a = ap.parse_args()
     subs = a.subs or subs_from_config()
     out = a.data / "reddit" / f"{dt.date.today().isoformat()}.json"
@@ -91,4 +106,9 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    finally:                      # the digest must go out even when the phone could not be read
+        if "--start-digest" in sys.argv:
+            start_digest()
+    sys.exit(code)
