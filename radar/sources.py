@@ -17,17 +17,17 @@ GIVEAWAY_WORDS = re.compile(r"giveaway|give-away|giving away|sweepstakes|contest
 
 
 ROUNDUP_KEEP = re.compile(r"\bfree\b|freebies?|samples?|giveaway|give-away|giving away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
-ROUNDUP_DEAL = re.compile(r"[$¢]\s?\d|\d\s?[¢%]|\bbuy\s+\w+,?\s+get\b|\bbogo\b|\bw/|\bwith (any |a |an |your )?(purchase|order)|"
+ROUNDUP_DEAL = re.compile(r"[$¢]\s?\d|\d\s?[¢%]|\bbuy\s+(?:\w+\s+){1,3}get\b|\bbuy\s+\w+,\s+get\b|\bbogo\b|\bw/|\bwith (any |a |an |your )?(purchase|order)|"
                           r"free (shipping|delivery|returns)|\bpurchase\b|\boff\b|\broundup\b", re.I)
 # Kinds of blog post the owner passed over when picking from the 2026-12-13 finds.
 ROUNDUP_UNWANTED = re.compile(r"kindle|e-?books?|workshop|santa|craft class|\bevents?\b|ornament|petco|petsmart|blue buffalo|"
-                              r"\bpup\b|lotion|parfum|perfume|photo deals|apple tv|nintendo", re.I)
+                              r"\bpup\b|lotion|parfum|perfume|photo deals|\bprints\b|apple tv|nintendo|hulu|free \d+-day trial|free trial|birthday freebies", re.I)
 # Freebies you have to collect in a shop or restaurant (the owner dropped these 2026-12-14). A title that names a
 # place after "at"/"from", or a shop or restaurant chain. Online shops and apps are let through.
 IN_STORE = re.compile(r"\b(?:at|from|in) (?!Amazon|Apple TV|Epic|Steam|Google|Home\b|Checkout\b)(?:the )?[A-Z]|\bin[- ]stores?\b|"
-                      r"\b(?:Casey|Kwik Trip|QuickChek|Murphy USA|Parker.s Kitchen|Krispy Kreme|Burger King|\bBK\b|Dutch Bros|"
+                      r"(?i:\b(?:Casey|Kwik Trip|QuickChek|Murphy USA|Parker.s Kitchen|Krispy Kreme|Burger King|\bBK\b|Dutch Bros|"
                       r"Walgreens|Walmart|Target|CVS|Kroger|Albertsons|Safeway|Jewel-Osco|Natural Grocers|Aislemas|Wawa|Sheetz|"
-                      r"7-Eleven|McDonald|Wendy|Chick-fil-A|Dunkin|Starbucks|Chipotle|Taco Bell|Office Depot|Lowe.s|Home Depot)")
+                      r"7-Eleven|McDonald|Wendy|Chick-fil-A|Dunkin|Starbucks|Chipotle|Taco Bell|Office Depot|Lowe.s|Home Depot))")
 PRIZE_DRAW = re.compile(r"giveaway|give-away|sweepstakes|contest|raffle|instant win|\bwin\b", re.I)
 
 
@@ -196,7 +196,7 @@ def parse_phone_reddit(text: str, src: dict, today: dt.date) -> list[Item]:
             continue
         if hobby and not HOBBY_WORDS.search(title):
             continue
-        if not hobby and not PRIZE_DRAW.search(title) and IN_STORE.search(title):   # a freebie to collect in a shop
+        if not hobby and (ROUNDUP_UNWANTED.search(title) or not PRIZE_DRAW.search(title) and IN_STORE.search(title)):   # a freebie to collect in a shop
             continue
         if _lead_ended(body, today):                                         # the title carries an end date that has passed
             continue
