@@ -548,3 +548,12 @@ def test_exa_search_is_asked_once_a_day(tmp_path):
     cache.mkdir(parents=True)
     (cache / f"{TODAY.isoformat()}-exa-a.json").write_text(EXA_JSON, encoding="utf-8")
     assert sources.exa_search({"name": "exa-a", "query": "q"}, "no-key-needed", tmp_path, TODAY) == EXA_JSON
+
+
+def test_beauty_samples_and_more_chains_are_skipped():
+    for title in ("FREE e.l.f. Glow Reviver Lip Oil Glimmer Sample", "FREE CeraVe Moisturizing Cream Sample"):
+        assert sources.ROUNDUP_UNWANTED.search(title), title
+    for title in ("FREE Cup of Queso for New Moe Rewards Members", "FREE Daily Snack or Drink for Yesway and Allsup's Rewards Members"):
+        assert sources.IN_STORE.search(title), title
+    for title in ("Possible FREE CircuitMess STEM-Tastic Party Pack", "Possible FREE Shark StainForce Cordless Spot Cleaner"):
+        assert not sources.ROUNDUP_UNWANTED.search(title) and not sources.IN_STORE.search(title), title
