@@ -47,6 +47,21 @@ def read_sub(phone, sub: str, screens: int, shots: Path) -> list[dict]:
     return phonefeed.split_posts(lines, sub)
 
 
+def push_exa(data: Path) -> None:
+    """Push the Exa results the morning Claude task saved in exa/, so the digest on GitHub can read them."""
+    git = lambda *cmd: subprocess.run(["git", "-C", str(data), *cmd], check=False, stdout=sys.stdout, stderr=sys.stderr).returncode
+    if not (data / ".git").exists() or not (data / "exa").exists():
+        print("no Exa results to push")
+        return
+    git("add", "exa")
+    if git("diff", "--cached", "--quiet", "--", "exa") == 0:
+        print("no new Exa results to push")
+        return
+    git("commit", "-m", f"Exa results {dt.date.today().isoformat()}", "--", "exa")
+    git("pull", "--rebase", "--autostash")
+    print("Exa results pushed" if git("push") == 0 else "PROBLEM: could not push the Exa results")
+
+
 def start_digest() -> None:
     """Push a one-line change to trigger/last.txt in the code repo: the daily workflow runs on that push.
 
@@ -110,5 +125,6 @@ if __name__ == "__main__":
         code = main()
     finally:                      # the digest must go out even when the phone could not be read
         if "--start-digest" in sys.argv:
+            push_exa(Path(sys.argv[sys.argv.index("--data") + 1]))
             start_digest()
     sys.exit(code)

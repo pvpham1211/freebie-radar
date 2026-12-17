@@ -211,6 +211,16 @@ LISTING_SITES = re.compile(r"sweepsadvantage|sweepsatlas|gleamfinder|gleamgiveaw
 EXA_END = re.compile(r"\b(ends?|ending|closes?|deadline|through|until)\b[^.]{0,60}", re.I)
 
 
+def exa_saved(src: dict, data_dir: Path, today: dt.date) -> str | None:
+    """Results a scheduled Claude task saved this morning (or yesterday, if today's run is late) through the owner's
+    Exa connector: exa/<date>.json, {"<source name>": [{"title", "url", "highlights": [..]}, ..], ..}."""
+    for day in (today, today - dt.timedelta(days=1)):
+        path = Path(data_dir) / "exa" / f"{day.isoformat()}.json"
+        if path.exists():
+            return json.dumps({"results": json.loads(path.read_text(encoding="utf-8-sig")).get(src["name"], [])})
+    return None
+
+
 def exa_search(src: dict, key: str, data_dir: Path, today: dt.date) -> str:
     """One Exa web search (official API, https://docs.exa.ai/reference/search). Asked once a day per source, then kept on disk."""
     import requests
@@ -269,9 +279,9 @@ def collect(sources: list[dict], fetcher, data_dir: Path, today: dt.date) -> tup
                     notes.append(f"{src['name']}: BGG_TOKEN not set")
             elif kind == "exa":
                 key = os.environ.get("EXA_API_KEY")
-                text = exa_search(src, key, Path(data_dir), today) if key else None
-                note = "Exa search skipped: EXA_API_KEY not set"
-                if not key and note not in notes:
+                text = exa_saved(src, Path(data_dir), today) or (exa_search(src, key, Path(data_dir), today) if key else None)
+                note = "No Exa results today: the morning Claude task did not save any"
+                if text is None and note not in notes:
                     notes.append(note)
             else:
                 text = fetcher.get(src["url"])

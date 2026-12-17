@@ -540,7 +540,7 @@ def test_exa_source_is_skipped_with_a_note_when_no_key(tmp_path, monkeypatch):
     monkeypatch.delenv("EXA_API_KEY", raising=False)
     src = [{"name": "exa-a", "type": "exa", "query": "q"}, {"name": "exa-b", "type": "exa", "query": "q"}]
     items, notes = sources.collect(src, None, tmp_path, TODAY)
-    assert items == [] and notes == ["Exa search skipped: EXA_API_KEY not set"]
+    assert items == [] and notes == ["No Exa results today: the morning Claude task did not save any"]
 
 
 def test_exa_search_is_asked_once_a_day(tmp_path):
@@ -557,3 +557,14 @@ def test_beauty_samples_and_more_chains_are_skipped():
         assert sources.IN_STORE.search(title), title
     for title in ("Possible FREE CircuitMess STEM-Tastic Party Pack", "Possible FREE Shark StainForce Cordless Spot Cleaner"):
         assert not sources.ROUNDUP_UNWANTED.search(title) and not sources.IN_STORE.search(title), title
+
+
+def test_exa_results_saved_by_the_claude_task_are_used_without_a_key(tmp_path, monkeypatch):
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    (tmp_path / "exa").mkdir()
+    page = {"title": "Win a board game", "url": "https://example.com/win", "highlights": ["Giveaway ends December 30, 2026."]}
+    (tmp_path / "exa" / "2026-12-11.json").write_text(sources.json.dumps({"exa-a": [page]}), encoding="utf-8")   # yesterday's file
+    items, notes = sources.collect([{"name": "exa-a", "type": "exa", "query": "q"}], None, tmp_path, TODAY)
+    assert [i.url for i in items] == ["https://example.com/win"] and notes == []
+    items, notes = sources.collect([{"name": "exa-a", "type": "exa", "query": "q"}], None, tmp_path, TODAY + dt.timedelta(days=1))
+    assert items == [] and len(notes) == 1                                                                     # too old

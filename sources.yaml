@@ -36,8 +36,9 @@ sources:
   - {name: developer-free-tiers, type: github_commits, url: "https://api.github.com/repos/ripienaar/free-for-dev/commits?per_page=40", only: "^add(ed|s)?\\b",
      how: "Newly listed free developer tool: open the change to see what it is and what the free tier covers.", enabled: false, odds: guaranteed}
 
-  # Exa web search (official API, free plan), added on the owner's say-so 2026-12-15. Needs the EXA_API_KEY secret.
-  # One search a day each. Listing sites are skipped; each result's own page is then read and rules-checked like any other item.
+  # Exa web search, added on the owner's say-so 2026-12-15. A scheduled Claude task on the home PC runs these queries through the
+  # owner's Exa connector each morning and saves exa/<date>.json in the data repo. With an EXA_API_KEY secret the API is asked instead
+  # on days without that file. One search a day each. Listing sites are skipped; each result's own page is then read and rules-checked like any other item.
   - {name: exa-board-games, type: exa, enabled: true, odds: niche,
      query: "Official publisher or retailer page for a board game giveaway or sweepstakes that US residents can enter to win a board game."}
   - {name: exa-3d-printing, type: exa, enabled: true, odds: niche,
