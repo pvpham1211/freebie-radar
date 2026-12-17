@@ -21,7 +21,7 @@ ROUNDUP_DEAL = re.compile(r"[$¢]\s?\d|\d\s?[¢%]|\bbuy\s+(?:\w+\s+){1,3}get\b|\
                           r"free (shipping|delivery|returns)|\bpurchase\b|\boff\b|\broundup\b", re.I)
 # Kinds of blog post the owner passed over when picking from the 2026-12-13 finds.
 ROUNDUP_UNWANTED = re.compile(r"kindle|e-?books?|workshop|santa|craft class|\bevents?\b|ornament|petco|petsmart|blue buffalo|"
-                              r"\bpup\b|lotion|e\.l\.f\.|lip (?:oil|gloss|balm)|moisturiz|cerave|mascara|parfum|perfume|photo deals|\bprints\b|apple tv|nintendo|hulu|free \d+-day trial|free trial|birthday freebies", re.I)
+                              r"\bpup\b|lotion|e\.l\.f\.|lip (?:oil|gloss|balm)|moisturiz|cerave|mascara|parfum|perfume|fragrance|cologne|for (?:cats|dogs|pets)\b|photo deals|\bprints\b|apple tv|nintendo|hulu|free \d+-day trial|free trial|birthday freebies", re.I)
 # Freebies you have to collect in a shop or restaurant (the owner dropped these 2026-12-14). A title that names a
 # place after "at"/"from", or a shop or restaurant chain. Online shops and apps are let through.
 IN_STORE = re.compile(r"\b(?:at|from|in) (?!Amazon|Apple TV|Epic|Steam|Google|Home\b|Checkout\b)(?:the )?[A-Z]|\bin[- ]stores?\b|"

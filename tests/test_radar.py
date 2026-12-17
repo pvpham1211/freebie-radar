@@ -551,7 +551,8 @@ def test_exa_search_is_asked_once_a_day(tmp_path):
 
 
 def test_beauty_samples_and_more_chains_are_skipped():
-    for title in ("FREE e.l.f. Glow Reviver Lip Oil Glimmer Sample", "FREE CeraVe Moisturizing Cream Sample"):
+    for title in ("FREE e.l.f. Glow Reviver Lip Oil Glimmer Sample", "FREE CeraVe Moisturizing Cream Sample",
+                  "Possible Free Macy's Fragrance Sample Box", "FREE KONG Toy for Cats or Dogs!"):
         assert sources.ROUNDUP_UNWANTED.search(title), title
     for title in ("FREE Cup of Queso for New Moe Rewards Members", "FREE Daily Snack or Drink for Yesway and Allsup's Rewards Members"):
         assert sources.IN_STORE.search(title), title
